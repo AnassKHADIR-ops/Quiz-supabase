@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { schoolsApi } from "../api.js";
 import {
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
   Award,
   BookOpen,
@@ -45,6 +46,7 @@ function Home() {
   const [schools, setSchools] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [infoNotice, setInfoNotice] = useState("");
   const [search, setSearch] = useState("");
 
   useEffect(() => {
@@ -417,6 +419,75 @@ function Home() {
         {/* ── Navigation hiérarchique ── */}
         {!loading && !search.trim() && (
           <>
+            {(mainCategory || school || subject || year) && (
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 8,
+                  marginBottom: 20,
+                }}
+              >
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    setInfoNotice("");
+                    if (subject || year) {
+                      setSearchParams({ cat: mainCategory || "concours", school: String(school?.id || schoolParam) });
+                    } else if (school) {
+                      setSearchParams({ cat: mainCategory || "concours" });
+                    } else {
+                      setSearchParams({});
+                    }
+                  }}
+                >
+                  <ArrowLeft size={14} /> Retour
+                </button>
+                <span style={{ fontSize: "0.84rem", color: "var(--text-muted)", fontWeight: 600 }}>
+                  {[
+                    mainCategory === "cpge" ? "CPGE" : "Concours & Recrutement",
+                    school?.name,
+                    subject?.name || (year ? `Session ${year}` : null),
+                  ]
+                    .filter(Boolean)
+                    .join("  ›  ")}
+                </span>
+              </div>
+            )}
+
+            {infoNotice && (
+              <div
+                role="status"
+                style={{
+                  marginBottom: 18,
+                  padding: "12px 16px",
+                  borderRadius: 12,
+                  background: "var(--primary-light)",
+                  border: "1px solid var(--border)",
+                  color: "var(--primary)",
+                  fontSize: "0.88rem",
+                  fontWeight: 600,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 12,
+                }}
+              >
+                <span>{infoNotice}</span>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setInfoNotice("")}
+                  aria-label="Fermer la notification"
+                  style={{ padding: "4px 8px" }}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            )}
+
             {/* NIVEAU 1 : 2 GRANDES CARTES (CPGE vs CONCOURS L2/L3) */}
             {!mainCategory && (
               <div
@@ -728,7 +799,14 @@ function Home() {
                   className="card exam-card"
                   onClick={() => {
                     const postBacSchool = schools.find((s) => s.type === "post_bac");
-                    if (postBacSchool) selectSchool(postBacSchool);
+                    if (postBacSchool) {
+                      setInfoNotice("");
+                      selectSchool(postBacSchool);
+                    } else {
+                      setInfoNotice(
+                        "Les QCM Post-Bac (ENSA, ENSAM, Médecine) sont en cours de préparation et seront bientôt disponibles."
+                      );
+                    }
                   }}
                   style={{ textAlign: "left", padding: "26px 22px", borderRadius: 18 }}
                 >

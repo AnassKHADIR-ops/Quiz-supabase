@@ -187,6 +187,110 @@ a:hover { text-decoration: underline; }
 .qcm-card { grid-template-columns: minmax(0,1fr) auto; }.qcm-card-main { display: grid; grid-template-columns: 45px minmax(0,1fr); gap: 13px; align-items: center; color: inherit; text-decoration: none; min-width: 0; }.qcm-card-main:hover { text-decoration: none; }.qcm-card-main:hover h3 { color: var(--primary); }.qcm-editor-head { display: flex; align-items: end; justify-content: space-between; gap: 20px; padding: 0 0 22px; }.qcm-editor-head a { font-size: .84rem; font-weight: 700; }.qcm-editor-head .section-label { margin-top: 18px; }.qcm-editor-head h1 { margin: 4px 0; }.qcm-editor-head p { color: var(--text-muted); }.qcm-editor-layout { display: grid; grid-template-columns: 275px minmax(0,1fr); gap: 20px; align-items: start; }.qcm-question-nav { position: sticky; top: 88px; display: grid; gap: 13px; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }.qcm-question-list { display: grid; gap: 6px; max-height: calc(100vh - 230px); overflow-y: auto; }.qcm-question-list > button { display: grid; grid-template-columns: 30px minmax(0,1fr); gap: 9px; align-items: center; padding: 9px; border: 1px solid transparent; background: transparent; border-radius: 9px; color: var(--text); text-align: left; cursor: pointer; }.qcm-question-list > button:hover, .qcm-question-list > button.active { border-color: var(--primary); background: var(--primary-light); }.qcm-question-list > button { cursor: grab; }.qcm-question-list > button.dragging { cursor: grabbing; opacity: .45; border-color: var(--primary); }.qcm-question-list span { display: grid; place-items: center; height: 28px; border-radius: 7px; color: var(--primary); background: var(--surface-3); font-size: .78rem; font-weight: 800; }.qcm-question-list strong, .qcm-question-list small { display: block; }.qcm-question-list small { overflow: hidden; color: var(--text-muted); font-size: .7rem; text-overflow: ellipsis; white-space: nowrap; }.qcm-question-list p { color: var(--text-muted); font-size: .85rem; }.qcm-question-form { display: grid; gap: 14px; padding: 25px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm); min-width: 0; }.qcm-form-title, .qcm-answers-head, .qcm-save-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }.qcm-form-title span { color: var(--primary); font-size: .7rem; font-weight: 800; letter-spacing: .08em; }.qcm-form-title h2 { margin-top: 3px; }.qcm-question-form > label, .qcm-answer-list label { display: grid; gap: 6px; color: var(--text-muted); font-size: .8rem; font-weight: 700; }.qcm-question-form textarea { width: 100%; min-height: 108px; padding: 11px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-2); color: var(--text); font: inherit; resize: vertical; }.qcm-question-form textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-light); }.qcm-math-preview { min-width: 0; max-width: 100%; overflow: hidden; padding: 11px; border: 1px dashed var(--border); border-radius: 9px; background: var(--surface-2); white-space: pre-wrap; }.qcm-math-preview > span { color: var(--text-muted); }.qcm-math-preview .katex-display { max-width: 100%; overflow-x: auto; overflow-y: hidden; margin: .3em 0; }.qcm-latex-note { color: var(--text-muted); font-size: .73rem; }.qcm-answers-head h3 { font-size: 1rem; }.qcm-answers-head p { color: var(--text-muted); font-size: .78rem; }.qcm-answer-list { display: grid; gap: 9px; }.qcm-answer-list article { display: grid; grid-template-columns: auto 28px minmax(0,1fr) auto; gap: 10px; align-items: start; padding: 10px; border: 1px solid var(--border); border-radius: 10px; }.qcm-answer-list article.correct { border-color: var(--success); background: var(--success-light); }.qcm-answer-list article > input { margin-top: 7px; accent-color: var(--success); }.qcm-answer-list article > b { display: grid; place-items: center; width: 27px; height: 27px; margin-top: 2px; color: var(--primary); background: var(--surface-3); border-radius: 50%; font-size: .78rem; }.qcm-answer-list article > button { width: 25px; height: 25px; border: 0; border-radius: 50%; color: var(--danger); background: var(--danger-light); font-size: 1.1rem; cursor: pointer; }.qcm-answer-list textarea { min-height: 54px; }.qcm-answer-list .qcm-math-preview { margin-top: 6px; padding: 7px; }.qcm-save-row { padding-top: 4px; }
 @media (max-width: 800px) { .qcm-editor-head { align-items: start; flex-direction: column; }.qcm-editor-layout { grid-template-columns: 1fr; }.qcm-question-nav { position: static; }.qcm-question-list { max-height: 210px; }.qcm-card { grid-template-columns: 1fr; }.qcm-editor-page { padding-left: 16px; padding-right: 16px; }.qcm-question-form { padding: 17px; }.qcm-answer-list article { grid-template-columns: auto 26px minmax(0,1fr); }.qcm-answer-list article > button { grid-column: 3; justify-self: end; } }
 
+/* Native <dialog> Bulk QCM Importer (Modern Web Guidance) */
+dialog.qcm-import-dialog {
+  width: min(94vw, 760px);
+  max-height: 90vh;
+  margin: auto;
+  padding: 24px 26px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+  overflow-y: auto;
+}
+dialog.qcm-import-dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog.qcm-import-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.58);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.qcm-import-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.qcm-import-head h1 {
+  font-size: 1.25rem;
+  font-weight: 800;
+  margin: 0 0 4px;
+}
+.qcm-import-head p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+.qcm-import-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.qcm-import-options {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.qcm-import-options > label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.qcm-import-options select {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+}
+.qcm-import-textarea-label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.qcm-import-textarea-label textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  resize: vertical;
+}
+.qcm-import-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.qcm-question-form input[type="text"],
+.qcm-question-form input[type="url"] {
+  width: 100%;
+  padding: 10px 11px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+}
+
 /* ════════════════════════════════════════
    SCROLL ANIMATIONS
    ════════════════════════════════════════ */
@@ -680,6 +784,24 @@ a:hover { text-decoration: underline; }
 }
 
 .choices { display: flex; flex-direction: column; gap: 10px; }
+.choices-fieldset { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+.choice-option-wrap { position: relative; }
+.choice-option-wrap input[type="radio"]:focus-visible + .choice {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+  border-color: var(--primary);
+}
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
 
 .choice {
   display: flex;
@@ -974,7 +1096,7 @@ a:hover { text-decoration: underline; }
 .review-item.incorrect { border-left-color: var(--danger);  background: var(--danger-light);  }
 
 .review-q-label { font-size: 0.72rem; font-weight: 700; color: var(--text-muted); margin-bottom: 6px; letter-spacing: .07em; text-transform: uppercase; font-family: 'JetBrains Mono', monospace; }
-.review-q-text  { font-weight: 600; margin-bottom: 14px; color: var(--text); font-family: 'Outfit', sans-serif; font-size: 1rem; }
+.review-q-text  { font-weight: 600; margin-bottom: 14px; color: var(--text); font-family: 'Outfit', sans-serif; font-size: 1rem; white-space: pre-wrap; }
 .review-answer  { font-size: 0.9rem; margin-bottom: 5px; }
 .review-answer .correct-text { color: var(--success); font-weight: 700; }
 .review-answer .wrong-text   { color: var(--danger);  font-weight: 700; }
@@ -1492,12 +1614,485 @@ a:hover { text-decoration: underline; }
 }
 
 /* ════════════════════════════════════════
-   A4 PRINT & PDF EXPORT STYLES
+   A4 JOURNAL PRINT PREVIEW & PDF EXPORT
    ════════════════════════════════════════ */
+.print-modal-card {
+  max-width: 1020px;
+  width: 96%;
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 18px 22px;
+  position: relative;
+  background: var(--surface);
+}
+.print-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-bottom: 12px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.print-toolbar-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.print-segmented {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.print-segmented button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .12s, color .12s;
+}
+.print-segmented button.active {
+  background: var(--primary);
+  color: #ffffff;
+}
+.print-grid-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+.print-grid-toggle input {
+  accent-color: var(--primary);
+}
+.print-tip-bar {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-bottom: 14px;
+  background: var(--surface-2);
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  line-height: 1.45;
+}
+.print-preview-stage {
+  background: #cbd5e1;
+  padding: 18px;
+  border-radius: 10px;
+  overflow-x: auto;
+}
+
+/* Realistic A4 White Journal Sheet (Shared between screen preview and print) */
+.print-journal-sheet {
+  width: 210mm;
+  min-width: 190mm;
+  margin: 0 auto;
+  padding: 11mm 10mm 12mm 10mm;
+  background: #ffffff;
+  color: #0f172a;
+  box-sizing: border-box;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.18);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  text-align: left;
+}
+.print-journal-sheet.print-density-compact {
+  font-size: 7.9pt;
+  line-height: 1.32;
+}
+.print-journal-sheet.print-density-comfort {
+  font-size: 9pt;
+  line-height: 1.44;
+}
+
+/* Minimalist Newspaper Masthead */
+.print-journal-header {
+  border-bottom: 1.4pt solid #0f172a;
+  padding-bottom: 5px;
+  margin-bottom: 6px;
+}
+.print-journal-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 6.6pt;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #475569;
+  border-bottom: 0.5pt solid #cbd5e1;
+  padding-bottom: 2.5px;
+  margin-bottom: 4px;
+}
+.print-journal-title {
+  font-size: 12.2pt;
+  font-weight: 900;
+  color: #0f172a;
+  margin: 0 0 2px;
+  line-height: 1.18;
+  letter-spacing: -0.01em;
+}
+.print-journal-desc {
+  margin: 0;
+  font-size: 7.1pt;
+  color: #475569;
+  line-height: 1.3;
+}
+
+/* Compact 1-Line Student Info Strip */
+.print-student-strip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 4px 8px;
+  margin-bottom: 7px;
+  background: #f8fafc;
+  border: 0.6pt solid #94a3b8;
+  border-radius: 3px;
+  font-size: 7.3pt;
+  color: #0f172a;
+}
+
+/* Quick Answer Key Strip (Solution Mode) */
+.print-answer-key {
+  margin-bottom: 7px;
+  padding: 5px 8px;
+  background: #f8fafc;
+  border: 0.7pt solid #cbd5e1;
+  border-left: 2.5pt solid #16a34a;
+  border-radius: 3px;
+}
+.print-answer-key-title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 7pt;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #166534;
+  margin-bottom: 5px;
+}
+.print-answer-key-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3.5px 5px;
+}
+.print-answer-key-chip {
+  display: inline-flex;
+  align-items: center;
+  border: 0.5pt solid #cbd5e1;
+  border-radius: 3px;
+  overflow: hidden;
+  font-size: 7.2pt;
+  line-height: 1;
+  background: #ffffff;
+}
+.print-answer-key-chip b {
+  padding: 2.5px 4.5px;
+  background: #f1f5f9;
+  color: #334155;
+  font-weight: 700;
+}
+.print-answer-key-chip em {
+  padding: 2.5px 5px;
+  font-style: normal;
+  font-weight: 800;
+  color: #15803d;
+}
+
+.print-solution-locked {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  margin-bottom: 12px;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  border-radius: 4px;
+  color: #92400e;
+  font-size: 8.2pt;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* Newspaper / Academic Journal Multi-Column Flow */
+.print-journal-columns {
+  display: block;
+}
+.print-cols-2 .print-journal-columns {
+  column-count: 2;
+  column-gap: 7mm;
+  column-rule: 0.55pt solid #cbd5e1;
+}
+.print-cols-1 .print-journal-columns {
+  column-count: 1;
+}
+
+/* Minimalist Question Item (No bulky boxes!) */
+.print-q-item {
+  padding: 0 0 4.5px;
+  margin-bottom: 5.5px;
+  border-bottom: 0.5pt solid #cbd5e1;
+  background: transparent;
+}
+.print-q-item.is-statement {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.print-q-item.is-solution .print-q-stem-wrap {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.print-q-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 2.5px;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+.print-q-num {
+  display: inline-block;
+  font-weight: 900;
+  font-size: 7.3pt;
+  color: #ffffff;
+  background: #1e3a8a;
+  padding: 0.5px 5px;
+  border-radius: 2.5px;
+  letter-spacing: 0.02em;
+}
+.print-q-topic {
+  font-size: 6.6pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+}
+.print-q-ans-pill {
+  margin-left: auto;
+  font-size: 6.8pt;
+  font-weight: 800;
+  color: #15803d;
+  background: #dcfce7;
+  border: 0.5pt solid #86efac;
+  padding: 0.5px 5px;
+  border-radius: 2.5px;
+}
+
+.print-q-text {
+  color: #0f172a;
+  white-space: pre-wrap;
+  margin-bottom: 3px;
+  overflow-wrap: break-word;
+}
+
+/* Minimalist Compact Choices */
+.print-q-choices.is-inline {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  row-gap: 1.5px;
+  margin-bottom: 1.5px;
+}
+.print-q-choices.is-stacked {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5px;
+  margin-bottom: 1.5px;
+}
+.print-q-choice {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  color: #1e293b;
+  padding: 0.5px 2.5px;
+  border-radius: 2.5px;
+  line-height: 1.28;
+}
+.print-q-choice-mark {
+  font-weight: 800;
+  color: #475569;
+  white-space: nowrap;
+  font-size: 0.92em;
+}
+.print-q-choice-text {
+  min-width: 0;
+}
+.print-q-choice.is-correct {
+  background: #f0fdf4;
+  color: #14532d;
+  font-weight: 700;
+  border: 0.5pt solid #86efac;
+  padding: 0.5px 4px;
+}
+.print-q-choice.is-correct .print-q-choice-mark {
+  color: #15803d;
+}
+
+/* Minimalist Demonstration / Proof Block */
+.print-q-solution {
+  margin-top: 3.5px;
+  padding: 2.5px 0 2.5px 6.5px;
+  border-left: 1.7pt solid #2563eb;
+  color: #1e293b;
+  font-size: 0.93em;
+  line-height: 1.3;
+  orphans: 3;
+  widows: 3;
+}
+.print-q-sol-para {
+  white-space: pre-wrap;
+  margin-bottom: 3px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.print-q-sol-para:last-child {
+  margin-bottom: 0;
+}
+.print-q-solution-label {
+  font-weight: 800;
+  color: #1d4ed8;
+  text-transform: uppercase;
+  font-size: 0.85em;
+  letter-spacing: 0.03em;
+}
+
+/* Compact KaTeX rhythm inside Journal Sheet */
+.print-journal-sheet .math-block {
+  margin: 2px 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  text-align: center !important;
+}
+.print-journal-sheet .katex {
+  font-size: 0.94em !important;
+}
+.print-journal-sheet .katex-display {
+  margin: 1.5px 0 !important;
+  overflow: visible !important;
+}
+
+/* Compact Printable Answer Grid at Bottom of Statement */
+.print-answer-sheet {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border: 0.75pt solid #334155;
+  border-radius: 3px;
+  background: #f8fafc;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.print-answer-sheet-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 6.9pt;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: 0.04em;
+  border-bottom: 0.5pt solid #cbd5e1;
+  padding-bottom: 3px;
+  margin-bottom: 5px;
+}
+.print-answer-sheet-head span:last-child {
+  font-weight: 600;
+  color: #475569;
+  letter-spacing: 0;
+}
+.print-answer-sheet-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px 10px;
+}
+.print-cols-2 .print-answer-sheet-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px 8px;
+}
+.print-sheet-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  font-size: 6.9pt;
+  border-bottom: 0.4pt dotted #cbd5e1;
+  padding-bottom: 1.5px;
+}
+.print-sheet-q {
+  font-weight: 800;
+  color: #1e3a8a;
+  min-width: 19px;
+}
+.print-sheet-bubbles {
+  display: inline-flex;
+  gap: 2.5px;
+}
+.print-sheet-bubble {
+  display: inline-grid;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+  border: 0.55pt solid #475569;
+  border-radius: 2px;
+  font-size: 6pt;
+  font-weight: 700;
+  color: #334155;
+  background: #ffffff;
+}
+
+/* Minimalist Journal Footer (on-screen preview; @page handles running print footer + page X / Y) */
+.print-journal-footer {
+  margin-top: 10px;
+  padding-top: 5px;
+  border-top: 0.8pt solid #94a3b8;
+  font-size: 7pt;
+  color: #64748b;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
 @media print {
   @page {
     size: A4 portrait;
-    margin: 0mm; /* Supprime automatiquement l'heure, le titre et l'URL injectés par le navigateur */
+    margin: 9.5mm 9.5mm 11.5mm 9.5mm;
+    @bottom-left {
+      content: "quiz.anasskhadir.com — Pr. Anass Khadir";
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 6.8pt;
+      color: #64748b;
+      vertical-align: top;
+      padding-top: 2mm;
+    }
+    @bottom-right {
+      content: "Page " counter(page) " / " counter(pages);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 6.8pt;
+      font-weight: 700;
+      color: #475569;
+      vertical-align: top;
+      padding-top: 2mm;
+    }
   }
 
   *, *::before, *::after {
@@ -1510,11 +2105,9 @@ a:hover { text-decoration: underline; }
     display: none !important;
   }
 
-  body {
+  html, body {
     background: #ffffff !important;
     color: #0f172a !important;
-    font-size: 10pt !important;
-    line-height: 1.45 !important;
     margin: 0 !important;
     padding: 0 !important;
     width: 100% !important;
@@ -1525,49 +2118,28 @@ a:hover { text-decoration: underline; }
   }
 
   /* 2. Print portal container */
-  .print-portal-root {
+  .print-portal-root,
+  .print-portal-root .modal-backdrop,
+  .print-portal-root .print-modal-card,
+  .print-preview-stage {
     display: block !important;
     position: static !important;
     width: 100% !important;
+    max-width: 100% !important;
     height: auto !important;
     max-height: none !important;
     overflow: visible !important;
-    background: #ffffff !important;
-    margin: 0 !important;
-    padding: 0 !important;
-  }
-
-  .print-portal-root .modal-backdrop {
-    display: block !important;
-    position: static !important;
     background: transparent !important;
-    padding: 0 !important;
+    border: none !important;
     margin: 0 !important;
-    width: 100% !important;
-    height: auto !important;
-    max-height: none !important;
-    overflow: visible !important;
+    padding: 0 !important;
     inset: auto !important;
   }
 
-  .print-portal-root .print-modal-card {
-    display: block !important;
-    position: static !important;
-    max-width: 100% !important;
-    width: 100% !important;
-    max-height: none !important;
-    height: auto !important;
-    overflow: visible !important;
-    border: none !important;
-    box-shadow: none !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    background: transparent !important;
-  }
-
-  /* 3. Hide interactive controls */
+  /* 3. Hide interactive controls & screen-only footer */
   .print-controls,
   .print-actions-toolbar,
+  .print-journal-footer,
   .navbar,
   .btn,
   .theme-toggle,
@@ -1576,49 +2148,32 @@ a:hover { text-decoration: underline; }
     display: none !important;
   }
 
-  /* 4. Document container avec marges A4 internes nettes */
-  .print-document-container {
+  /* 4. A4 Sheet fills printable page area (margins handled cleanly by @page on EVERY page!) */
+  .print-journal-sheet {
     display: block !important;
     position: static !important;
     width: 100% !important;
+    min-width: 0 !important;
     height: auto !important;
     overflow: visible !important;
     background: #ffffff !important;
     color: #0f172a !important;
-    padding: 14mm 14mm 14mm 14mm !important;
-    box-sizing: border-box !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
   }
 
-  /* 5. Page breaks */
-  .print-header,
-  .print-student-box {
+  .print-journal-header,
+  .print-student-strip,
+  .print-answer-key,
+  .print-answer-sheet {
     break-inside: avoid !important;
     page-break-inside: avoid !important;
   }
 
-  .print-question-block {
+  .print-q-choice {
     break-inside: avoid !important;
     page-break-inside: avoid !important;
-    page-break-after: auto !important;
-    margin-bottom: 14px !important;
-    padding: 12px 14px !important;
-    border: 1px solid #cbd5e1 !important;
-    border-radius: 6px !important;
-    background: #ffffff !important;
-  }
-
-  .print-choice-item {
-    break-inside: avoid !important;
-    page-break-inside: avoid !important;
-  }
-
-  /* KaTeX crisp print rendering */
-  .katex {
-    font-size: 1.05em !important;
-  }
-  .katex-display {
-    overflow: visible !important;
-    margin: 0.5em 0 !important;
   }
 }
 

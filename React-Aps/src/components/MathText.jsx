@@ -53,13 +53,28 @@ export const MathText = React.memo(function MathText({ text }) {
   };
 
   try {
-    const blocks = str.split(/\$\$(.+?)\$\$/gs);
+    // Strip a single newline directly adjacent to $$...$$ display blocks so
+    // pre-wrap containers don't render extra empty lines around block equations.
+    const normalized = str
+      .replace(/[ \t]*\r?\n[ \t]*(\$\$)/g, "$1")
+      .replace(/(\$\$)[ \t]*\r?\n[ \t]*/g, "$1");
+    const blocks = normalized.split(/\$\$(.+?)\$\$/gs);
     return (
       <span>
         {blocks.map((block, i) => {
           if (i % 2 === 1) {
             return (
-              <div key={i} className="math-block" style={{ margin: "8px 0", textAlign: "center" }}>
+              <div
+                key={i}
+                className="math-block"
+                style={{
+                  margin: "8px 0",
+                  textAlign: "center",
+                  overflowX: "auto",
+                  maxWidth: "100%",
+                  padding: "2px 0",
+                }}
+              >
                 {renderKatex(block, true)}
               </div>
             );
@@ -75,7 +90,8 @@ export const MathText = React.memo(function MathText({ text }) {
                     </span>
                   );
                 }
-                return segment;
+                // Bind French double punctuation (: ; ? !) with a non-breaking space so it never wraps alone
+                return segment.replace(/ ([;:?!])/g, "\u00A0$1");
               })}
             </span>
           );

@@ -104,7 +104,7 @@ function QuestionNavigator({ open, onClose, questions, current, answers, flagged
               {flaggedCount > 0 && <span style={{ color: "var(--warning)" }}>• {flaggedCount} marquée(s) 🚩</span>}
             </p>
           </div>
-          <button className="qnav-drawer-close" onClick={onClose} aria-label="Fermer"><X size={16} /></button>
+          <button type="button" className="qnav-drawer-close" onClick={onClose} aria-label="Fermer"><X size={16} /></button>
         </div>
         <div className="qnav-drawer-list">
           {questions.map((q, i) => {
@@ -113,6 +113,7 @@ function QuestionNavigator({ open, onClose, questions, current, answers, flagged
             const isFlagged = !!flagged[i];
             return (
               <button
+                type="button"
                 key={q.id}
                 className={`qnav-drawer-item ${isCurrent ? "current" : ""} ${isAnswered ? "answered" : ""}`}
                 onClick={() => onJump(i)}
@@ -235,11 +236,13 @@ const GlobalTimer = React.memo(function GlobalTimer({
 /* ─────────────────────────────────────────
    Écran de départ avec sélection de mode & Options d'Impression
 ───────────────────────────────────────── */
-function ExamStartScreen({ exam, mode, setMode, onStart, onBack, onOpenPrint }) {
+function ExamStartScreen({ exam, mode, setMode, onStart, onBack, onOpenPrint, canPrintSolution }) {
   const totalSec = examTotalSeconds(exam);
   const totalLabel = formatDuration(totalSec);
   const avgLabel = formatDuration(exam.questions.length > 0 ? Math.round(totalSec / exam.questions.length) : 0);
-  
+  const maxChoices = Math.max(4, ...(exam.questions || []).map((q) => q.choices?.length || 0));
+  const choiceLetterList = Array.from({ length: Math.min(maxChoices, 6) }, (_, i) => `[${String.fromCharCode(65 + i)}]`).join(", ");
+
   const infoTiles = [
     { Icon: HelpCircle, val: exam.questions.length, label: "Questions" },
     { Icon: Hourglass, val: mode === "exam" ? totalLabel : "Illimité", label: mode === "exam" ? "Durée totale" : "Rythme libre" },
@@ -251,6 +254,20 @@ function ExamStartScreen({ exam, mode, setMode, onStart, onBack, onOpenPrint }) 
       <div className="exam-icon-badge"><Clock size={30} /></div>
 
       <h1 style={{ fontSize: "1.8rem", fontWeight: 800, marginBottom: 8 }}>{exam.title}</h1>
+      {exam.description && (
+        <p
+          style={{
+            color: "var(--text-muted)",
+            marginBottom: 14,
+            fontSize: "0.92rem",
+            lineHeight: 1.6,
+            maxWidth: 680,
+            marginInline: "auto",
+          }}
+        >
+          {exam.description}
+        </p>
+      )}
       <p style={{ color: "var(--text-muted)", marginBottom: 24, fontSize: "0.95rem" }}>
         Choisissez votre modalité de passage ou imprimez le sujet au format papier
       </p>
@@ -282,6 +299,7 @@ function ExamStartScreen({ exam, mode, setMode, onStart, onBack, onOpenPrint }) 
 
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <button
+            type="button"
             className="btn btn-secondary btn-sm"
             onClick={() => onOpenPrint("statement")}
             style={{ fontWeight: 700 }}
@@ -289,18 +307,26 @@ function ExamStartScreen({ exam, mode, setMode, onStart, onBack, onOpenPrint }) 
             <FileText size={15} /> Imprimer l'Énoncé Seul
           </button>
           <button
+            type="button"
             className="btn btn-secondary btn-sm"
             onClick={() => onOpenPrint("solution")}
             style={{ fontWeight: 700 }}
+            title={
+              canPrintSolution
+                ? "Aperçu et impression du sujet avec corrigé détaillé"
+                : "Le corrigé détaillé se débloque après soumission du QCM"
+            }
           >
-            <Printer size={15} /> Sujet avec Corrigé Détaillé
+            <Printer size={15} /> {canPrintSolution ? "Sujet avec Corrigé Détaillé" : "Corrigé (après soumission)"}
           </button>
         </div>
       </div>
 
       {/* Mode Switcher */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 14, marginBottom: 28, textAlign: "left" }}>
-        <div
+        <button
+          type="button"
+          aria-pressed={mode === "exam"}
           className={`card ${mode === "exam" ? "active-mode-card" : ""}`}
           onClick={() => setMode("exam")}
           style={{
@@ -310,6 +336,9 @@ function ExamStartScreen({ exam, mode, setMode, onStart, onBack, onOpenPrint }) 
             background: mode === "exam" ? "var(--surface-2)" : "var(--surface)",
             borderRadius: "var(--radius)",
             transition: "all .15s ease",
+            textAlign: "left",
+            font: "inherit",
+            width: "100%",
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
@@ -321,9 +350,11 @@ function ExamStartScreen({ exam, mode, setMode, onStart, onBack, onOpenPrint }) 
           <p style={{ fontSize: "0.84rem", color: "var(--text-muted)", lineHeight: 1.5, margin: 0 }}>
             Conditions réelles de concours. Chronomètre strict ({totalLabel}) avec soumission automatique à la fin du temps.
           </p>
-        </div>
+        </button>
 
-        <div
+        <button
+          type="button"
+          aria-pressed={mode === "practice"}
           className={`card ${mode === "practice" ? "active-mode-card" : ""}`}
           onClick={() => setMode("practice")}
           style={{
@@ -333,6 +364,9 @@ function ExamStartScreen({ exam, mode, setMode, onStart, onBack, onOpenPrint }) 
             background: mode === "practice" ? "var(--surface-2)" : "var(--surface)",
             borderRadius: "var(--radius)",
             transition: "all .15s ease",
+            textAlign: "left",
+            font: "inherit",
+            width: "100%",
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
@@ -344,7 +378,7 @@ function ExamStartScreen({ exam, mode, setMode, onStart, onBack, onOpenPrint }) 
           <p style={{ fontSize: "0.84rem", color: "var(--text-muted)", lineHeight: 1.5, margin: 0 }}>
             Apprenez à votre rythme sans stress de compte à rebours. Marquez les questions difficiles pour vos révisions.
           </p>
-        </div>
+        </button>
       </div>
 
       <div className="exam-info-grid">
@@ -361,7 +395,7 @@ function ExamStartScreen({ exam, mode, setMode, onStart, onBack, onOpenPrint }) 
         <p className="exam-rules-title"><ClipboardList size={17} /> Règles et astuces ergonomiques</p>
         <div className="exam-rules-item">
           <span>1.</span>
-          Utilisez les touches <strong>[A], [B], [C], [D]</strong> ou <strong>[1-4]</strong> pour cocher vos réponses rapidement.
+          Utilisez les touches <strong>{choiceLetterList}</strong> ou <strong>[1-{Math.min(maxChoices, 6)}]</strong> pour cocher vos réponses rapidement.
         </div>
         <div className="exam-rules-item">
           <span>2.</span>
@@ -374,8 +408,8 @@ function ExamStartScreen({ exam, mode, setMode, onStart, onBack, onOpenPrint }) 
       </div>
 
       <div style={{ display: "flex", gap: 12, justifyContent: "center", marginTop: 24 }}>
-        <button className="btn btn-secondary" onClick={onBack}><ArrowLeft size={16} /> Retour</button>
-        <button className="btn btn-primary btn-lg" onClick={onStart}>
+        <button type="button" className="btn btn-secondary" onClick={onBack}><ArrowLeft size={16} /> Retour</button>
+        <button type="button" className="btn btn-primary btn-lg" onClick={onStart}>
           <PlayCircle size={18} /> Lancer le quiz en ligne
         </button>
       </div>
@@ -409,10 +443,20 @@ function Quiz() {
   const [navOpen,     setNavOpen]     = useState(false);
   const [printModal,  setPrintModal]  = useState({ open: false, mode: "statement" });
 
-  // Timer global
+  // Timer global & mutable refs (avoid stale closures in keyboard shortcuts)
   const startedAt  = useRef(null);
   const answersRef = useRef([]);
+  const flaggedRef = useRef({});
+  const modeRef    = useRef("exam");
   const examRef    = useRef(null);
+
+  useEffect(() => {
+    flaggedRef.current = flagged;
+  }, [flagged]);
+
+  useEffect(() => {
+    modeRef.current = mode;
+  }, [mode]);
 
   useEffect(() => {
     setStarred(loadStarred(user?.id));
@@ -517,28 +561,51 @@ function Quiz() {
   }, [storageKey]);
 
   /* ── Handlers ── */
-  const handleSelect = (choiceId) => {
+  const handleSelect = useCallback((choiceId) => {
     if (submitted) return;
     const updated = [...answersRef.current];
     updated[current] = choiceId;
     answersRef.current = updated;
     setAnswers([...updated]);
-    saveProgress(storageKey, { started: true, startedAt: startedAt.current, answers: updated, flagged, mode, current });
-  };
+    saveProgress(storageKey, {
+      started: true,
+      startedAt: startedAt.current,
+      answers: updated,
+      flagged: flaggedRef.current,
+      mode: modeRef.current,
+      current,
+    });
+  }, [submitted, current, storageKey]);
 
-  const goToQuestion = (index) => {
-    if (index < 0 || !exam || index >= exam.questions.length) return;
+  const goToQuestion = useCallback((index) => {
+    const ex = examRef.current;
+    if (index < 0 || !ex || index >= ex.questions.length) return;
     setCurrent(index);
-    saveProgress(storageKey, { started: true, startedAt: startedAt.current, answers: answersRef.current, flagged, mode, current: index });
-  };
+    saveProgress(storageKey, {
+      started: true,
+      startedAt: startedAt.current,
+      answers: answersRef.current,
+      flagged: flaggedRef.current,
+      mode: modeRef.current,
+      current: index,
+    });
+  }, [storageKey]);
 
-  const toggleFlag = (idx = current) => {
+  const toggleFlag = useCallback((idx = current) => {
     setFlagged((prev) => {
       const updated = { ...prev, [idx]: !prev[idx] };
-      saveProgress(storageKey, { started: true, startedAt: startedAt.current, answers: answersRef.current, flagged: updated, mode, current });
+      flaggedRef.current = updated;
+      saveProgress(storageKey, {
+        started: true,
+        startedAt: startedAt.current,
+        answers: answersRef.current,
+        flagged: updated,
+        mode: modeRef.current,
+        current,
+      });
       return updated;
     });
-  };
+  }, [current, storageKey]);
 
   const handleToggleStar = (qId) => {
     const updated = toggleStarred(user?.id, qId);
@@ -559,6 +626,7 @@ function Quiz() {
   const handleRetry = () => {
     const fresh = Array(exam.questions.length).fill(null);
     answersRef.current = fresh;
+    flaggedRef.current = {};
     setAnswers(fresh);
     setFlagged({});
     setSubmitted(false);
@@ -575,19 +643,20 @@ function Quiz() {
     if (!started || submitted || !exam) return;
 
     const handleKeyDown = (e) => {
-      if (["INPUT", "TEXTAREA"].includes(e.target.tagName)) return;
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) && e.target.type !== "radio") return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       const q = exam.questions[current];
       const choices = q?.choices || [];
 
       const keyUpper = e.key.toUpperCase();
-      if (["A", "B", "C", "D"].includes(keyUpper)) {
+      if (["A", "B", "C", "D", "E", "F"].includes(keyUpper)) {
         const idx = keyUpper.charCodeAt(0) - 65;
         if (choices[idx]) {
           e.preventDefault();
           handleSelect(choices[idx].id);
         }
-      } else if (["1", "2", "3", "4"].includes(e.key)) {
+      } else if (["1", "2", "3", "4", "5", "6"].includes(e.key)) {
         const idx = parseInt(e.key, 10) - 1;
         if (choices[idx]) {
           e.preventDefault();
@@ -607,7 +676,7 @@ function Quiz() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [started, submitted, exam, current]);
+  }, [started, submitted, exam, current, handleSelect, goToQuestion, toggleFlag]);
 
   /* ── Rendu ── */
   if (loading) return (
@@ -656,17 +725,24 @@ function Quiz() {
     <Results exam={exam} result={result} onRetry={handleRetry} saveError={saveError} />
   );
 
+  const canPrintSolution = Boolean(
+    exam?.questions?.some(
+      (qItem) => Boolean(qItem.solution_text) || Boolean(qItem.choices?.some((c) => c.is_correct === true))
+    )
+  );
+
   if (!started) return (
     <>
       <ExamStartScreen
         exam={exam}
         mode={mode}
         setMode={setMode}
+        canPrintSolution={canPrintSolution}
         onStart={() => {
           const now = new Date().toISOString();
           startedAt.current = now;
           setStarted(true);
-          saveProgress(storageKey, { started: true, startedAt: now, answers: answersRef.current, flagged, mode, current });
+          saveProgress(storageKey, { started: true, startedAt: now, answers: answersRef.current, flagged: flaggedRef.current, mode: modeRef.current, current });
         }}
         onBack={() => navigate("/")}
         onOpenPrint={(printMode) => setPrintModal({ open: true, mode: printMode })}
@@ -689,6 +765,8 @@ function Quiz() {
   const totalSeconds  = examTotalSeconds(exam);
   const isStarred     = starred.includes(q.id);
   const isCurrentFlagged = !!flagged[current];
+  const choiceCount   = Math.min(Math.max(q.choices?.length || 4, 2), 6);
+  const maxLetter     = String.fromCharCode(64 + choiceCount);
 
   return (
     <div className="page-narrow">
@@ -697,12 +775,14 @@ function Quiz() {
         <div>
           <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 10 }}>
             <button
+              type="button"
               onClick={() => navigate("/")}
               className="btn btn-secondary btn-sm"
             >
               <ArrowLeft size={14} /> Quitter
             </button>
             <button
+              type="button"
               onClick={() => setPrintModal({ open: true, mode: "statement" })}
               className="btn btn-secondary btn-sm"
               title="Aperçu avant impression A4 de l'énoncé ou du corrigé"
@@ -727,7 +807,7 @@ function Quiz() {
             active={started && !submitted}
             onExpire={doSubmit}
           />
-          <button className="btn btn-success btn-sm" onClick={handleManualSubmit} disabled={saving}>
+          <button type="button" className="btn btn-success btn-sm" onClick={handleManualSubmit} disabled={saving}>
             {saving
               ? <><span className="spinner" style={{ width: 12, height: 12, borderWidth: 2, borderTopColor: "white" }} /> Envoi…</>
               : <><Check size={14} /> Soumettre</>}
@@ -745,6 +825,7 @@ function Quiz() {
         <div className="question-nav" style={{ marginBottom: 0 }}>
           {exam.questions.map((_, i) => (
             <button
+              type="button"
               key={i}
               className={`qnav-dot ${i === current ? "current" : answers[i] !== null ? "answered" : ""} ${flagged[i] ? "flagged" : ""}`}
               onClick={() => goToQuestion(i)}
@@ -760,7 +841,7 @@ function Quiz() {
             </button>
           ))}
         </div>
-        <button className="btn btn-secondary btn-sm" onClick={() => setNavOpen(true)} style={{ flexShrink: 0 }}>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setNavOpen(true)} style={{ flexShrink: 0 }}>
           <ListIcon size={14} /> Toutes ({answeredCount}/{exam.questions.length})
         </button>
       </div>
@@ -785,6 +866,8 @@ function Quiz() {
 
           <div style={{ display: "flex", gap: 8 }}>
             <button
+              type="button"
+              aria-pressed={isCurrentFlagged}
               className={`btn btn-sm ${isCurrentFlagged ? "btn-warning" : "btn-secondary"}`}
               onClick={() => toggleFlag(current)}
               title="Marquer cette question pour vérification ultérieure (Raccourci: F)"
@@ -795,6 +878,9 @@ function Quiz() {
             </button>
 
             <button
+              type="button"
+              aria-pressed={isStarred}
+              aria-label={isStarred ? "Retirer cette question des favoris" : "Ajouter cette question aux favoris"}
               className="btn btn-secondary btn-sm"
               onClick={() => handleToggleStar(q.id)}
               title={isStarred ? "Retirer des favoris" : "Ajouter aux favoris de révision"}
@@ -809,42 +895,56 @@ function Quiz() {
           <MathText text={q.question_text} />
         </div>
 
-        <div className="choices">
+        <fieldset className="choices choices-fieldset">
+          <legend className="visually-hidden">
+            Choix de réponse pour la question {current + 1}
+          </legend>
           {q.choices.map((choice, cIdx) => {
             const letter = String.fromCharCode(65 + cIdx);
+            const isSelected = answers[current] === choice.id;
+            const inputId = `quiz-q-${q.id}-c-${choice.id}`;
             return (
-              <label
-                key={choice.id}
-                className={`choice ${answers[current] === choice.id ? "selected" : ""}`}
-                onClick={() => handleSelect(choice.id)}
-              >
-                <div className="choice-badge-letter" style={{
-                  width: 26,
-                  height: 26,
-                  borderRadius: "6px",
-                  background: answers[current] === choice.id ? "var(--primary)" : "var(--surface-3)",
-                  color: answers[current] === choice.id ? "white" : "var(--text)",
-                  fontWeight: 800,
-                  fontSize: "0.8rem",
-                  display: "grid",
-                  placeItems: "center",
-                  marginRight: 10,
-                  flexShrink: 0,
-                  transition: "all .12s"
-                }}>
-                  {letter}
-                </div>
-                <input type="radio" readOnly checked={answers[current] === choice.id} />
-                <MathText text={choice.choice_text} />
-              </label>
+              <div key={choice.id} className="choice-option-wrap">
+                <input
+                  id={inputId}
+                  type="radio"
+                  name={`question-${q.id}`}
+                  className="visually-hidden"
+                  checked={isSelected}
+                  onChange={() => handleSelect(choice.id)}
+                />
+                <label
+                  htmlFor={inputId}
+                  className={`choice ${isSelected ? "selected" : ""}`}
+                >
+                  <div className="choice-badge-letter" style={{
+                    width: 26,
+                    height: 26,
+                    borderRadius: "6px",
+                    background: isSelected ? "var(--primary)" : "var(--surface-3)",
+                    color: isSelected ? "white" : "var(--text)",
+                    fontWeight: 800,
+                    fontSize: "0.8rem",
+                    display: "grid",
+                    placeItems: "center",
+                    marginRight: 10,
+                    flexShrink: 0,
+                    transition: "all .12s"
+                  }}>
+                    {letter}
+                  </div>
+                  <MathText text={choice.choice_text} />
+                </label>
+              </div>
             );
           })}
-        </div>
+        </fieldset>
       </div>
 
       {/* Footer navigation */}
       <div className="quiz-footer">
         <button
+          type="button"
           className="btn btn-secondary"
           onClick={() => goToQuestion(current - 1)}
           disabled={current === 0}
@@ -853,11 +953,12 @@ function Quiz() {
         </button>
 
         {!isLast ? (
-          <button className="btn btn-primary" onClick={() => goToQuestion(current + 1)}>
+          <button type="button" className="btn btn-primary" onClick={() => goToQuestion(current + 1)}>
             Suivant <ArrowRight size={16} />
           </button>
         ) : (
           <button
+            type="button"
             className="btn btn-success"
             onClick={handleManualSubmit}
             disabled={saving}
@@ -885,7 +986,7 @@ function Quiz() {
         flexWrap: "wrap"
       }}>
         <span>⌨️ <strong>Raccourcis :</strong></span>
-        <span><kbd style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 4, padding: "2px 5px", fontWeight: 700 }}>A-D</kbd> ou <kbd style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 4, padding: "2px 5px", fontWeight: 700 }}>1-4</kbd> Répondre</span>
+        <span><kbd style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 4, padding: "2px 5px", fontWeight: 700 }}>A-{maxLetter}</kbd> ou <kbd style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 4, padding: "2px 5px", fontWeight: 700 }}>1-{choiceCount}</kbd> Répondre</span>
         <span><kbd style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 4, padding: "2px 5px", fontWeight: 700 }}>←</kbd> <kbd style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 4, padding: "2px 5px", fontWeight: 700 }}>→</kbd> Naviguer</span>
         <span><kbd style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 4, padding: "2px 5px", fontWeight: 700 }}>F</kbd> Marquer 🚩</span>
       </div>

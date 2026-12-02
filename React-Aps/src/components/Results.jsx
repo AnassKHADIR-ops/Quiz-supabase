@@ -38,8 +38,10 @@ function VideoModal({ url, onClose }) {
         }}
       >
         <button
+          type="button"
           className="management-modal-close"
           onClick={onClose}
+          aria-label="Fermer la vidéo"
           style={{
             position: "absolute",
             right: 12,
@@ -142,22 +144,34 @@ function Results({ exam, result, onRetry, saveError, studentName, onBack, onDele
     GradeIcon = Check;
   }
 
-  // Build full printable exam object with choices & LaTeX solutions
+  // Build full printable exam object with choices & LaTeX solutions.
+  // Always prefer result.answers (from get_result_details) so students also get
+  // authoritative is_correct flags and solution_text after submission.
   const printableExam = useMemo(() => {
+    if (Array.isArray(result?.answers) && result.answers.length > 0) {
+      return {
+        id: exam?.id || result?.exam_id,
+        title: exam?.title || result?.exam_title || "Examen de Mathématiques",
+        description: exam?.description,
+        year: exam?.year,
+        duration_minutes: exam?.duration_minutes,
+        questions: result.answers.map((a, i) => ({
+          id: a.question_id || i,
+          question_text: a.question_text,
+          solution_text: a.solution_text,
+          topic: a.topic,
+          choices: a.choices || [],
+        })),
+      };
+    }
     if (exam && exam.questions && exam.questions.length > 0) {
       return exam;
     }
     return {
-      title: exam?.title || "Examen de Mathématiques",
+      title: exam?.title || result?.exam_title || "Examen de Mathématiques",
       year: exam?.year,
       duration_minutes: exam?.duration_minutes,
-      questions: (result.answers || []).map((a, i) => ({
-        id: a.question_id || i,
-        question_text: a.question_text,
-        solution_text: a.solution_text,
-        topic: a.topic,
-        choices: a.choices || [],
-      })),
+      questions: [],
     };
   }, [exam, result]);
 
@@ -167,22 +181,23 @@ function Results({ exam, result, onRetry, saveError, studentName, onBack, onDele
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 20 }}>
         {onRetry && (
           <>
-            <button className="btn btn-primary btn-lg" onClick={onRetry}>
+            <button type="button" className="btn btn-primary btn-lg" onClick={onRetry}>
               <RefreshCw size={16} /> Recommencer
             </button>
-            <button className="btn btn-secondary btn-lg" onClick={() => navigate("/")}>
+            <button type="button" className="btn btn-secondary btn-lg" onClick={() => navigate("/")}>
               <ArrowLeft size={16} /> Retour aux examens
             </button>
           </>
         )}
         {onBack && (
-          <button className="btn btn-secondary btn-lg" onClick={onBack}>
+          <button type="button" className="btn btn-secondary btn-lg" onClick={onBack}>
             <ArrowLeft size={16} /> Retour
           </button>
         )}
 
         {/* Options d'impression */}
         <button
+          type="button"
           className="btn btn-secondary btn-lg"
           onClick={() => setPrintModal({ open: true, mode: "statement" })}
           title="Imprimer l'examen blanc sans les réponses"
@@ -190,6 +205,7 @@ function Results({ exam, result, onRetry, saveError, studentName, onBack, onDele
           <FileText size={16} /> Imprimer l'Énoncé Seul
         </button>
         <button
+          type="button"
           className="btn btn-secondary btn-lg"
           onClick={() => setPrintModal({ open: true, mode: "solution" })}
           title="Imprimer le sujet avec les réponses correctes et justifications LaTeX"
@@ -198,7 +214,7 @@ function Results({ exam, result, onRetry, saveError, studentName, onBack, onDele
         </button>
 
         {onDelete && (
-          <button className="btn btn-danger btn-lg" onClick={onDelete}>
+          <button type="button" className="btn btn-danger btn-lg" onClick={onDelete}>
             <Trash size={16} /> Supprimer cette soumission
           </button>
         )}
@@ -223,12 +239,14 @@ function Results({ exam, result, onRetry, saveError, studentName, onBack, onDele
           </span>
           <div style={{ display: "flex", gap: 8 }}>
             <button
+              type="button"
               className={`btn btn-sm ${scoreMode === "all" ? "btn-primary" : "btn-secondary"}`}
               onClick={() => setScoreMode("all")}
             >
               Sur les {allAnswers.length} questions
             </button>
             <button
+              type="button"
               className={`btn btn-sm ${scoreMode === "answered" ? "btn-primary" : "btn-secondary"}`}
               onClick={() => setScoreMode("answered")}
             >
@@ -329,15 +347,17 @@ function Results({ exam, result, onRetry, saveError, studentName, onBack, onDele
 
                 {ans.solution_text && (
                   <div className="review-solution">
-                    <Lightbulb size={16} />
-                    <span>
-                      <strong>Démonstration & Rappel :</strong> <MathText text={ans.solution_text} />
+                    <Lightbulb size={16} style={{ flexShrink: 0 }} />
+                    <span style={{ minWidth: 0, flex: 1 }}>
+                      <strong style={{ display: "block", marginBottom: 6 }}>Démonstration & Rappel :</strong>
+                      <MathText text={ans.solution_text} />
                     </span>
                   </div>
                 )}
 
                 {ans.resource_url && (
                   <button
+                    type="button"
                     className="btn btn-secondary btn-sm"
                     style={{ marginTop: 12 }}
                     onClick={() => setActiveVideo(ans.resource_url)}
