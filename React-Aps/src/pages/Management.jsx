@@ -914,7 +914,7 @@ export default function Management() {
       <div className="management-list">
         {data.map((s) => (
           <article className="management-list-card" key={s.id}>
-            <div className="list-icon">{s.icon || "🎓"}</div>
+            <div className="list-icon"><GraduationCap size={18} /></div>
             <div>
               <h3>{s.name}</h3>
               <p>{s.description || "Aucune description"}</p>
@@ -1060,10 +1060,10 @@ export default function Management() {
                       {chap.badge && <span style={{ color: "var(--text-muted)", fontSize: "0.8rem" }}>• {chap.badge}</span>}
                     </p>
                     <small style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 4 }}>
-                      {chap.fiche_url && <a href={chap.fiche_url} target="_blank" rel="noreferrer" style={{ color: "var(--primary)" }}>📄 Fiche PDF ↗</a>}
-                      {chap.enonce_url && <a href={chap.enonce_url} target="_blank" rel="noreferrer" style={{ color: "var(--primary)" }}>📝 TD Énoncé ↗</a>}
-                      {chap.correction_url && <a href={chap.correction_url} target="_blank" rel="noreferrer" style={{ color: "var(--success)" }}>✅ Corrigé ↗</a>}
-                      {chap.video_url && <a href={chap.video_url} target="_blank" rel="noreferrer" style={{ color: "#ef4444" }}>🎬 Replay Vidéo ↗</a>}
+                      {chap.fiche_url && <a href={chap.fiche_url} target="_blank" rel="noreferrer" style={{ color: "var(--primary)" }}>Fiche PDF ↗</a>}
+                      {chap.enonce_url && <a href={chap.enonce_url} target="_blank" rel="noreferrer" style={{ color: "var(--primary)" }}>TD Énoncé ↗</a>}
+                      {chap.correction_url && <a href={chap.correction_url} target="_blank" rel="noreferrer" style={{ color: "var(--success)" }}>Corrigé ↗</a>}
+                      {chap.video_url && <a href={chap.video_url} target="_blank" rel="noreferrer" style={{ color: "#ef4444" }}>Replay Vidéo ↗</a>}
                     </small>
                   </div>
                   <div className="list-actions">
@@ -1087,7 +1087,7 @@ export default function Management() {
                 </h4>
                 {currentBranch.livres.map((book, idx) => (
                   <article className="management-list-card" key={idx}>
-                    <div className="list-icon">📚</div>
+                    <div className="list-icon"><BookOpen size={18} /></div>
                     <div>
                       <h3>{book.titre}</h3>
                       <p>{book.auteur ? `Par ${book.auteur}` : "Ouvrage officiel"}</p>
@@ -1144,9 +1144,9 @@ export default function Management() {
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
                     <div>
                       <h3 style={{ fontSize: "1.05rem", margin: "0 0 4px" }}>{cIdx + 1}. {chap.titre}</h3>
-                      {chap.why && <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", margin: "0 0 4px" }}>💡 {chap.why}</p>}
+                      {chap.why && <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", margin: "0 0 4px" }}>{chap.why}</p>}
                       {chap.fiche && (
-                        <small><a href={chap.fiche} target="_blank" rel="noreferrer" style={{ color: "var(--primary)", fontWeight: 700 }}>📄 Fiche de cours synthèse ↗</a></small>
+                        <small><a href={chap.fiche} target="_blank" rel="noreferrer" style={{ color: "var(--primary)", fontWeight: 700 }}>Fiche de cours synthèse ↗</a></small>
                       )}
                     </div>
                     <div style={{ display: "flex", gap: 6 }}>
@@ -1195,7 +1195,7 @@ export default function Management() {
                       {chap.seances.map((s, sIdx) => (
                         <div key={s.id || sIdx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "var(--surface)", padding: "8px 12px", borderRadius: 8, border: "1px solid var(--border)", fontSize: "0.85rem" }}>
                           <div>
-                            <strong>🎬 {s.titre}</strong>
+                            <strong>{s.titre}</strong>
                             <div style={{ display: "flex", gap: 10, marginTop: 2, fontSize: "0.78rem" }}>
                               {s.support && <a href={s.support} target="_blank" rel="noreferrer" style={{ color: "var(--primary)" }}>Support PDF ↗</a>}
                               {s.video && <a href={s.video} target="_blank" rel="noreferrer" style={{ color: "#ef4444" }}>Replay Vidéo ↗</a>}

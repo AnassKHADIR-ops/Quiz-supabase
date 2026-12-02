@@ -230,7 +230,7 @@ function Navbar() {
             className={`nav-link ${isActive("/") ? "active" : ""}`}
             style={{ padding: "10px 14px", borderRadius: 10, fontSize: "0.95rem" }}
           >
-            🏛️ Portail & Concours
+            Portail &amp; Concours
           </Link>
           <Link
             to="/passerelle-bac-prepa"
@@ -238,7 +238,7 @@ function Navbar() {
             className={`nav-link ${isActive("/passerelle-bac-prepa") || isActive("/passerelle-bac") ? "active" : ""}`}
             style={{ padding: "10px 14px", borderRadius: 10, fontSize: "0.95rem" }}
           >
-            🎓 Passerelle Bac → Prépa
+            Passerelle Bac → Prépa
           </Link>
           <Link
             to="/passerelle"
@@ -246,7 +246,7 @@ function Navbar() {
             className={`nav-link ${isActive("/passerelle") ? "active" : ""}`}
             style={{ padding: "10px 14px", borderRadius: 10, fontSize: "0.95rem" }}
           >
-            🌉 Passerelle Sup → Spé
+            Passerelle Sup → Spé
           </Link>
           <Link
             to="/cours"
@@ -254,7 +254,7 @@ function Navbar() {
             className={`nav-link ${isActive("/cours") || isActive("/courses") || isActive("/cpge") ? "active" : ""}`}
             style={{ padding: "10px 14px", borderRadius: 10, fontSize: "0.95rem" }}
           >
-            📚 Espace Cours CPGE
+            Espace Cours CPGE
           </Link>
           <Link
             to="/concours-cpge"
@@ -262,7 +262,7 @@ function Navbar() {
             className={`nav-link ${isActive("/concours-cpge") || isActive("/concours") ? "active" : ""}`}
             style={{ padding: "10px 14px", borderRadius: 10, fontSize: "0.95rem" }}
           >
-            🏆 Concours CPGE
+            Concours CPGE
           </Link>
 
           {isStaff && (
@@ -273,7 +273,7 @@ function Navbar() {
                 className={`nav-link ${isActive("/dashboard") ? "active" : ""}`}
                 style={{ padding: "10px 14px", borderRadius: 10, fontSize: "0.95rem" }}
               >
-                📊 Tableau de bord
+                Tableau de bord
               </Link>
               <Link
                 to="/management"
@@ -281,7 +281,7 @@ function Navbar() {
                 className={`nav-link ${isActive("/management") ? "active" : ""}`}
                 style={{ padding: "10px 14px", borderRadius: 10, fontSize: "0.95rem" }}
               >
-                ⚙️ Gestion Plateforme
+                Gestion Plateforme
               </Link>
             </>
           )}

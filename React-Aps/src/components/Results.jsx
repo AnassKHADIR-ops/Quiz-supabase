@@ -127,19 +127,19 @@ function Results({ exam, result, onRetry, saveError, studentName, onBack, onDele
     }
   }, [percentage, onRetry]);
 
-  let grade = "À améliorer";
+  let grade = "À revoir";
   let gradeClass = "grade-fail";
   let GradeIcon = AlertTriangle;
   if (percentage >= 90) {
-    grade = "Major / Excellent 🏆";
+    grade = "Excellent";
     gradeClass = "grade-excellent";
     GradeIcon = Trophy;
   } else if (percentage >= 75) {
-    grade = "Très bien ✨";
+    grade = "Très bien";
     gradeClass = "grade-good";
     GradeIcon = Award;
   } else if (percentage >= 50) {
-    grade = "Admissible / Passable";
+    grade = "Passable";
     gradeClass = "grade-pass";
     GradeIcon = Check;
   }
@@ -290,9 +290,9 @@ function Results({ exam, result, onRetry, saveError, studentName, onBack, onDele
 
       {/* ── Correction détaillée ── */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-        <h2 style={{ fontSize: "1.2rem", fontWeight: 700 }}>Correction détaillée & Solutions LaTeX</h2>
+        <h2 style={{ fontSize: "1.2rem", fontWeight: 700 }}>Correction détaillée</h2>
         <span className="tag">
-          {score} juste(s) • {total - score} erreur(s)
+          {score} juste(s) · {total - score} erreur(s)
         </span>
       </div>
 

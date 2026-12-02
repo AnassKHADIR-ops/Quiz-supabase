@@ -393,7 +393,7 @@ function Home() {
               <div className="exam-grid">
                 {filteredExams.map((exam) => (
                   <Link key={exam.id} to={`/exam/${exam.id}`} className="exam-card">
-                    <div className="exam-card-icon">{exam.schoolIcon || <ClipboardList size={20} />}</div>
+                    <div className="exam-card-icon"><ClipboardList size={20} /></div>
                     <h3>{exam.title}</h3>
                     <p>
                       {exam.schoolName} • {exam.subjectName}
@@ -1050,7 +1050,7 @@ function Home() {
                 <div className="exam-grid">
                   {yearExams.map((exam) => (
                     <Link key={exam.id} to={`/exam/${exam.id}`} className="exam-card">
-                      <div className="exam-card-icon">{school.icon || <ClipboardList size={20} />}</div>
+                      <div className="exam-card-icon"><ClipboardList size={20} /></div>
                       <h3>{exam.title}</h3>
                       <p>{exam.subjectName}</p>
                       <div className="exam-card-meta">
@@ -1074,7 +1074,7 @@ function Home() {
               <div className="exam-grid">
                 {(subject.exams || []).map((exam) => (
                   <Link key={exam.id} to={`/exam/${exam.id}`} className="exam-card">
-                    <div className="exam-card-icon">{school?.icon || <ClipboardList size={20} />}</div>
+                    <div className="exam-card-icon"><ClipboardList size={20} /></div>
                     <h3>{exam.title}</h3>
                     <p>
                       {school?.name} • {subject.name}

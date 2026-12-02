@@ -695,7 +695,7 @@ function QuestionAnalyticsView({ exam }) {
 
             {q.solution_text && (
               <div style={{ padding: "10px 14px", background: "var(--surface-2)", borderRadius: "var(--radius-sm)", borderLeft: "3px solid var(--primary)", fontSize: "0.85rem" }}>
-                <strong>💡 Solution détaillée : </strong> <MathText text={q.solution_text} />
+                <strong>Solution détaillée : </strong> <MathText text={q.solution_text} />
               </div>
             )}
           </div>
@@ -817,7 +817,7 @@ function Dashboard() {
     setDeleteModal({
       type: "reset",
       examId: selectedExamId,
-      title: `⚠️ Réinitialiser toutes les soumissions ?`,
+      title: `Réinitialiser toutes les soumissions ?`,
       message: `Attention : vous êtes sur le point de supprimer l'intégralité des ${results.length} soumission(s) enregistrée(s) pour l'examen "${currentExam?.title || "cet examen"}".`,
     });
   };

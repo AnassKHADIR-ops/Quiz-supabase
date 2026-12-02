@@ -1614,6 +1614,172 @@ dialog.qcm-import-dialog::backdrop {
 }
 
 /* ════════════════════════════════════════
+   MINIMAL EXAM START SCREEN (Apple-inspired typography)
+   ════════════════════════════════════════ */
+.exam-start-minimal {
+  max-width: 660px;
+  margin-inline: auto;
+  padding-top: 44px;
+  padding-bottom: 56px;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.exam-start-header {
+  text-align: center;
+  margin-bottom: 32px;
+}
+.exam-start-kicker {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--primary);
+  margin: 0 0 10px;
+}
+.exam-start-title {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Helvetica Neue", sans-serif;
+  font-size: clamp(1.55rem, 3vw, 2.05rem);
+  font-weight: 700;
+  letter-spacing: -0.028em;
+  line-height: 1.18;
+  color: var(--text);
+  margin: 0 0 12px;
+}
+.exam-start-desc {
+  font-size: 0.94rem;
+  line-height: 1.6;
+  color: var(--text-muted);
+  max-width: 560px;
+  margin: 0 auto;
+}
+.exam-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 24px;
+}
+@media (max-width: 580px) {
+  .exam-mode-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.exam-mode-option {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+.exam-mode-option:hover {
+  border-color: var(--primary);
+}
+.exam-mode-option.is-active {
+  border: 1.5px solid var(--primary);
+  background: var(--surface-2);
+  box-shadow: 0 0 0 3px var(--primary-light);
+}
+.exam-mode-title {
+  font-size: 0.98rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--text);
+}
+.exam-mode-option.is-active .exam-mode-title {
+  color: var(--primary);
+}
+.exam-mode-desc {
+  font-size: 0.83rem;
+  line-height: 1.48;
+  color: var(--text-muted);
+}
+.exam-metrics-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  padding: 16px 0;
+  margin-bottom: 28px;
+}
+.exam-metric {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.exam-metric + .exam-metric {
+  border-left: 1px solid var(--border);
+}
+.exam-metric-value {
+  font-size: 1.15rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.exam-metric-label {
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.exam-start-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.exam-print-strip {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.exam-print-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.exam-print-buttons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.quiz-shortcuts-bar {
+  margin-top: 18px;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  flex-wrap: wrap;
+}
+.quiz-shortcuts-bar kbd {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* ════════════════════════════════════════
    A4 JOURNAL PRINT PREVIEW & PDF EXPORT
    ════════════════════════════════════════ */
 .print-modal-card {
@@ -1706,10 +1872,11 @@ dialog.qcm-import-dialog::backdrop {
   margin: 0 auto;
   padding: 11mm 10mm 12mm 10mm;
   background: #ffffff;
-  color: #0f172a;
+  color: #1d1d1f;
   box-sizing: border-box;
   box-shadow: 0 10px 30px rgba(15, 23, 42, 0.18);
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased;
   text-align: left;
 }
 .print-journal-sheet.print-density-compact {

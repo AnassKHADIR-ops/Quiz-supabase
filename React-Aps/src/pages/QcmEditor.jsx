@@ -27,16 +27,7 @@ const BLANK_JSON_TEMPLATE = {
   ],
 };
 
-const AI_CONVERSION_PROMPT = `Convertis ce sujet de concours (et son corrigé) en un objet JSON strictement compatible avec ma plateforme QCM React + KaTeX.
-Règles obligatoires :
-1. Retourne UNIQUEMENT du JSON valide (sans texte avant ni après).
-2. Utilise $...$ pour les maths en ligne et $$...$$ pour les formules centrées. N'utilise PAS \\[...\\], \\(...\\), \\textbf{}, \\textit{}, \\begin{itemize} ou \\item en dehors des maths.
-3. Dans le JSON, chaque backslash LaTeX doit être doublé (ex: "\\\\dfrac{1}{2}", "\\\\mathbb{R}").
-4. Chaque question doit avoir exactement une réponse avec "is_correct": true.
-5. Vérifie mathématiquement chaque calcul et chaque bonne réponse avant de répondre.
-
-Format JSON attendu :
-${JSON.stringify(BLANK_JSON_TEMPLATE, null, 2)}`;
+const JSON_IMPORT_SCHEMA_EXAMPLE = JSON.stringify(BLANK_JSON_TEMPLATE, null, 2);
 
 const blankQuestion = () => ({
   question_text: "",
@@ -232,10 +223,10 @@ export default function QcmEditor() {
     downloadJsonFile(payload, `${slug || "qcm"}.json`);
   };
 
-  const copyAiPrompt = async () => {
+  const copyJsonTemplate = async () => {
     try {
-      await navigator.clipboard.writeText(AI_CONVERSION_PROMPT);
-      setCopyFeedback("Prompt IA copié !");
+      await navigator.clipboard.writeText(JSON_IMPORT_SCHEMA_EXAMPLE);
+      setCopyFeedback("Gabarit copié");
       setTimeout(() => setCopyFeedback(""), 2500);
     } catch {
       setImportError("Copie automatique bloquée par le navigateur : téléchargez le modèle .json à la place.");
@@ -697,10 +688,10 @@ export default function QcmEditor() {
           <button
             type="button"
             className="btn btn-secondary btn-sm"
-            onClick={copyAiPrompt}
+            onClick={copyJsonTemplate}
             disabled={importing}
           >
-            {copyFeedback || "Copier le prompt IA"}
+            {copyFeedback || "Copier le gabarit JSON"}
           </button>
           <button
             type="button"

@@ -255,7 +255,7 @@ export default function PrintExamModal({ exam, initialMode = "statement", onClos
 
           <div className="print-controls print-tip-bar">
             <span>
-              💡 <strong>Mise en page A4 optimisée :</strong> format journal {columns === 2 ? "2 colonnes" : "1 colonne"} ({density === "compact" ? "compact" : "confort"}) pour économiser le papier. Dans la fenêtre d'impression, vérifiez que <em>« Graphiques d'arrière-plan »</em> est activé et <em>« En-têtes et pieds de page »</em> décoché.
+              Format A4 ({columns === 2 ? "2 colonnes" : "1 colonne"}, {density === "compact" ? "compact" : "confort"}). Dans la fenêtre d'impression, activez <em>« Graphiques d'arrière-plan »</em> et décochez <em>« En-têtes et pieds de page »</em>.
             </span>
           </div>
 

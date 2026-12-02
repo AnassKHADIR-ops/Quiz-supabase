@@ -101,7 +101,11 @@ function QuestionNavigator({ open, onClose, questions, current, answers, flagged
             <h3>Toutes les questions</h3>
             <p style={{ display: "flex", gap: 10, marginTop: 4 }}>
               <span>{answeredCount} / {questions.length} répondues</span>
-              {flaggedCount > 0 && <span style={{ color: "var(--warning)" }}>• {flaggedCount} marquée(s) 🚩</span>}
+              {flaggedCount > 0 && (
+                <span style={{ color: "var(--warning)", display: "inline-flex", alignItems: "center", gap: 4 }}>
+                  · <Flag size={11} /> {flaggedCount} marquée(s)
+                </span>
+              )}
             </p>
           </div>
           <button type="button" className="qnav-drawer-close" onClick={onClose} aria-label="Fermer"><X size={16} /></button>
@@ -119,7 +123,7 @@ function QuestionNavigator({ open, onClose, questions, current, answers, flagged
                 onClick={() => onJump(i)}
               >
                 <span className="qnav-drawer-num" style={{ background: isFlagged && !isCurrent ? "var(--warning-light)" : undefined, color: isFlagged && !isCurrent ? "var(--warning)" : undefined }}>
-                  {isFlagged ? "🚩" : isAnswered && !isCurrent ? <Check size={13} /> : i + 1}
+                  {isFlagged ? <Flag size={12} /> : isAnswered && !isCurrent ? <Check size={13} /> : i + 1}
                 </span>
                 <span className="qnav-drawer-body">
                   <span className="qnav-drawer-preview"><MathText text={q.question_text || "Question sans énoncé"} /></span>
@@ -234,184 +238,100 @@ const GlobalTimer = React.memo(function GlobalTimer({
 });
 
 /* ─────────────────────────────────────────
-   Écran de départ avec sélection de mode & Options d'Impression
+   Écran de départ minimaliste
 ───────────────────────────────────────── */
 function ExamStartScreen({ exam, mode, setMode, onStart, onBack, onOpenPrint, canPrintSolution }) {
   const totalSec = examTotalSeconds(exam);
   const totalLabel = formatDuration(totalSec);
   const avgLabel = formatDuration(exam.questions.length > 0 ? Math.round(totalSec / exam.questions.length) : 0);
-  const maxChoices = Math.max(4, ...(exam.questions || []).map((q) => q.choices?.length || 0));
-  const choiceLetterList = Array.from({ length: Math.min(maxChoices, 6) }, (_, i) => `[${String.fromCharCode(65 + i)}]`).join(", ");
-
-  const infoTiles = [
-    { Icon: HelpCircle, val: exam.questions.length, label: "Questions" },
-    { Icon: Hourglass, val: mode === "exam" ? totalLabel : "Illimité", label: mode === "exam" ? "Durée totale" : "Rythme libre" },
-    { Icon: Zap, val: `~${avgLabel} / question`, label: "Régulation" },
-  ];
 
   return (
-    <div className="page-narrow" style={{ textAlign: "center", paddingTop: 30 }}>
-      <div className="exam-icon-badge"><Clock size={30} /></div>
-
-      <h1 style={{ fontSize: "1.8rem", fontWeight: 800, marginBottom: 8 }}>{exam.title}</h1>
-      {exam.description && (
-        <p
-          style={{
-            color: "var(--text-muted)",
-            marginBottom: 14,
-            fontSize: "0.92rem",
-            lineHeight: 1.6,
-            maxWidth: 680,
-            marginInline: "auto",
-          }}
-        >
-          {exam.description}
+    <div className="page-narrow exam-start-minimal">
+      <div className="exam-start-header">
+        <p className="exam-start-kicker">
+          {exam.questions.length} questions · {mode === "exam" ? totalLabel : "Temps libre"}
         </p>
-      )}
-      <p style={{ color: "var(--text-muted)", marginBottom: 24, fontSize: "0.95rem" }}>
-        Choisissez votre modalité de passage ou imprimez le sujet au format papier
-      </p>
-
-      {/* ── Boutons d'impression visibles & clairs ── */}
-      <div
-        className="card"
-        style={{
-          padding: "16px 20px",
-          background: "var(--surface-2)",
-          border: "1px solid var(--border)",
-          borderRadius: "var(--radius)",
-          marginBottom: 24,
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: 12,
-        }}
-      >
-        <div style={{ textAlign: "left" }}>
-          <div style={{ fontWeight: 800, fontSize: "0.95rem", color: "var(--text)" }}>
-            📄 Export & Impression Papier A4
-          </div>
-          <div style={{ fontSize: "0.8rem", color: "var(--text-muted)", marginTop: 2 }}>
-            Téléchargez ou imprimez pour vous entraîner hors-ligne
-          </div>
-        </div>
-
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => onOpenPrint("statement")}
-            style={{ fontWeight: 700 }}
-          >
-            <FileText size={15} /> Imprimer l'Énoncé Seul
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => onOpenPrint("solution")}
-            style={{ fontWeight: 700 }}
-            title={
-              canPrintSolution
-                ? "Aperçu et impression du sujet avec corrigé détaillé"
-                : "Le corrigé détaillé se débloque après soumission du QCM"
-            }
-          >
-            <Printer size={15} /> {canPrintSolution ? "Sujet avec Corrigé Détaillé" : "Corrigé (après soumission)"}
-          </button>
-        </div>
+        <h1 className="exam-start-title">{exam.title}</h1>
+        {exam.description && <p className="exam-start-desc">{exam.description}</p>}
       </div>
 
-      {/* Mode Switcher */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 14, marginBottom: 28, textAlign: "left" }}>
+      {/* Mode selector */}
+      <div className="exam-mode-grid" role="group" aria-label="Mode de passage">
         <button
           type="button"
           aria-pressed={mode === "exam"}
-          className={`card ${mode === "exam" ? "active-mode-card" : ""}`}
+          className={`exam-mode-option ${mode === "exam" ? "is-active" : ""}`}
           onClick={() => setMode("exam")}
-          style={{
-            cursor: "pointer",
-            padding: "20px",
-            border: mode === "exam" ? "2px solid var(--primary)" : "1px solid var(--border)",
-            background: mode === "exam" ? "var(--surface-2)" : "var(--surface)",
-            borderRadius: "var(--radius)",
-            transition: "all .15s ease",
-            textAlign: "left",
-            font: "inherit",
-            width: "100%",
-          }}
         >
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-            <span style={{ fontWeight: 800, fontSize: "1.05rem", color: "var(--primary)", display: "flex", alignItems: "center", gap: 6 }}>
-              <Trophy size={18} /> Mode Concours
-            </span>
-            <span className="badge badge-warning">Officiel</span>
-          </div>
-          <p style={{ fontSize: "0.84rem", color: "var(--text-muted)", lineHeight: 1.5, margin: 0 }}>
-            Conditions réelles de concours. Chronomètre strict ({totalLabel}) avec soumission automatique à la fin du temps.
-          </p>
+          <span className="exam-mode-title">Mode Examen</span>
+          <span className="exam-mode-desc">
+            Chronomètre strict ({totalLabel}) avec soumission automatique à l'issue du temps imparti.
+          </span>
         </button>
 
         <button
           type="button"
           aria-pressed={mode === "practice"}
-          className={`card ${mode === "practice" ? "active-mode-card" : ""}`}
+          className={`exam-mode-option ${mode === "practice" ? "is-active" : ""}`}
           onClick={() => setMode("practice")}
-          style={{
-            cursor: "pointer",
-            padding: "20px",
-            border: mode === "practice" ? "2px solid var(--success)" : "1px solid var(--border)",
-            background: mode === "practice" ? "var(--surface-2)" : "var(--surface)",
-            borderRadius: "var(--radius)",
-            transition: "all .15s ease",
-            textAlign: "left",
-            font: "inherit",
-            width: "100%",
-          }}
         >
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-            <span style={{ fontWeight: 800, fontSize: "1.05rem", color: "var(--success)", display: "flex", alignItems: "center", gap: 6 }}>
-              <Sparkles size={18} /> Mode Entraînement
-            </span>
-            <span className="badge badge-success">Pédagogique</span>
-          </div>
-          <p style={{ fontSize: "0.84rem", color: "var(--text-muted)", lineHeight: 1.5, margin: 0 }}>
-            Apprenez à votre rythme sans stress de compte à rebours. Marquez les questions difficiles pour vos révisions.
-          </p>
+          <span className="exam-mode-title">Mode Entraînement</span>
+          <span className="exam-mode-desc">
+            Sans compte à rebours. Avancez à votre rythme et marquez les questions à revoir.
+          </span>
         </button>
       </div>
 
-      <div className="exam-info-grid">
-        {infoTiles.map(({ Icon, val, label }) => (
-          <div key={label} className="card exam-info-tile">
-            <Icon size={22} />
-            <div className="exam-info-tile-value">{val}</div>
-            <div className="exam-info-tile-label">{label}</div>
-          </div>
-        ))}
-      </div>
-
-      <div className="card exam-rules">
-        <p className="exam-rules-title"><ClipboardList size={17} /> Règles et astuces ergonomiques</p>
-        <div className="exam-rules-item">
-          <span>1.</span>
-          Utilisez les touches <strong>{choiceLetterList}</strong> ou <strong>[1-{Math.min(maxChoices, 6)}]</strong> pour cocher vos réponses rapidement.
+      {/* Minimal key figures */}
+      <div className="exam-metrics-bar">
+        <div className="exam-metric">
+          <span className="exam-metric-value">{exam.questions.length}</span>
+          <span className="exam-metric-label">Questions</span>
         </div>
-        <div className="exam-rules-item">
-          <span>2.</span>
-          Appuyez sur <strong>[←]</strong> et <strong>[→]</strong> pour passer d'une question à l'autre.
+        <div className="exam-metric">
+          <span className="exam-metric-value">{mode === "exam" ? totalLabel : "Illimité"}</span>
+          <span className="exam-metric-label">{mode === "exam" ? "Durée" : "Rythme"}</span>
         </div>
-        <div className="exam-rules-item">
-          <span>3.</span>
-          Appuyez sur <strong>[F]</strong> pour marquer (🚩) une question et y revenir plus tard avant de soumettre.
+        <div className="exam-metric">
+          <span className="exam-metric-value">~{avgLabel}</span>
+          <span className="exam-metric-label">Par question</span>
         </div>
       </div>
 
-      <div style={{ display: "flex", gap: 12, justifyContent: "center", marginTop: 24 }}>
-        <button type="button" className="btn btn-secondary" onClick={onBack}><ArrowLeft size={16} /> Retour</button>
+      {/* Primary actions */}
+      <div className="exam-start-actions">
+        <button type="button" className="btn btn-secondary" onClick={onBack}>
+          <ArrowLeft size={16} /> Retour
+        </button>
         <button type="button" className="btn btn-primary btn-lg" onClick={onStart}>
-          <PlayCircle size={18} /> Lancer le quiz en ligne
+          <PlayCircle size={18} /> Commencer l'épreuve
         </button>
+      </div>
+
+      {/* Quiet secondary print bar */}
+      <div className="exam-print-strip">
+        <span className="exam-print-label">Version papier A4</span>
+        <div className="exam-print-buttons">
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => onOpenPrint("statement")}
+          >
+            <FileText size={14} /> Imprimer l'énoncé
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => onOpenPrint("solution")}
+            title={
+              canPrintSolution
+                ? "Aperçu et impression du sujet avec corrigé détaillé"
+                : "Le corrigé détaillé se débloque après soumission"
+            }
+          >
+            <Printer size={14} /> {canPrintSolution ? "Sujet avec corrigé" : "Corrigé (après soumission)"}
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -829,7 +749,7 @@ function Quiz() {
               key={i}
               className={`qnav-dot ${i === current ? "current" : answers[i] !== null ? "answered" : ""} ${flagged[i] ? "flagged" : ""}`}
               onClick={() => goToQuestion(i)}
-              title={`Question ${i + 1}${flagged[i] ? " (Marquée 🚩)" : ""}`}
+              title={`Question ${i + 1}${flagged[i] ? " (Marquée)" : ""}`}
               style={{
                 position: "relative",
                 borderColor: flagged[i] && i !== current ? "var(--warning)" : undefined,
@@ -837,7 +757,7 @@ function Quiz() {
                 color: flagged[i] && i !== current ? "var(--warning-dark, #b45309)" : undefined,
               }}
             >
-              {flagged[i] ? "🚩" : i + 1}
+              {flagged[i] ? <Flag size={11} /> : i + 1}
             </button>
           ))}
         </div>
@@ -870,11 +790,11 @@ function Quiz() {
               aria-pressed={isCurrentFlagged}
               className={`btn btn-sm ${isCurrentFlagged ? "btn-warning" : "btn-secondary"}`}
               onClick={() => toggleFlag(current)}
-              title="Marquer cette question pour vérification ultérieure (Raccourci: F)"
+              title="Marquer cette question pour vérification ultérieure (Raccourci : F)"
               style={{ padding: "4px 10px", fontSize: "0.78rem" }}
             >
               <Flag size={13} style={{ color: isCurrentFlagged ? "var(--warning)" : undefined }} />
-              {isCurrentFlagged ? "Marquée 🚩" : "Marquer"}
+              {isCurrentFlagged ? "Marquée" : "Marquer"}
             </button>
 
             <button
@@ -970,25 +890,12 @@ function Quiz() {
         )}
       </div>
 
-      {/* Raccourcis clavier */}
-      <div style={{
-        marginTop: 18,
-        padding: "8px 14px",
-        borderRadius: "var(--radius-sm)",
-        background: "var(--surface-2)",
-        border: "1px solid var(--border)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 14,
-        fontSize: "0.76rem",
-        color: "var(--text-muted)",
-        flexWrap: "wrap"
-      }}>
-        <span>⌨️ <strong>Raccourcis :</strong></span>
-        <span><kbd style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 4, padding: "2px 5px", fontWeight: 700 }}>A-{maxLetter}</kbd> ou <kbd style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 4, padding: "2px 5px", fontWeight: 700 }}>1-{choiceCount}</kbd> Répondre</span>
-        <span><kbd style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 4, padding: "2px 5px", fontWeight: 700 }}>←</kbd> <kbd style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 4, padding: "2px 5px", fontWeight: 700 }}>→</kbd> Naviguer</span>
-        <span><kbd style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 4, padding: "2px 5px", fontWeight: 700 }}>F</kbd> Marquer 🚩</span>
+      {/* Raccourcis clavier discrets */}
+      <div className="quiz-shortcuts-bar">
+        <span>Raccourcis :</span>
+        <span><kbd>A–{maxLetter}</kbd> / <kbd>1–{choiceCount}</kbd> Répondre</span>
+        <span><kbd>←</kbd> <kbd>→</kbd> Naviguer</span>
+        <span><kbd>F</kbd> Marquer</span>
       </div>
 
       {saveError && <p className="error-msg" style={{ marginTop: 12 }}>{saveError}</p>}
