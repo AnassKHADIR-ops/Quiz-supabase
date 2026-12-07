@@ -17,6 +17,7 @@ import { getEmbedUrl, getDriveDownloadUrl } from "../utils/driveUtils.js";
 
 const PUBLIC_DOWNLOAD_TYPES = new Set(["programme"]);
 const MEMBER_DOWNLOAD_TYPES = new Set(["cours", "fiche", "livre", "exo", "enonce", "sujet", "support", "download"]);
+const VIEW_ONLY_DRIVE_IDS = new Set(["1PNCUTDR-ALkAKzt6Wn3SBYzzDpk21vmD"]);
 
 /**
  * Visionneuse PDF native (<dialog closedby="any">) avec barre multi-documents intégrée
@@ -83,7 +84,27 @@ export function PdfPreviewModal({
     currentEntry?.type || docType || doc?.type || ""
   ).toLowerCase();
 
+  const isStrictViewOnly = useMemo(() => {
+    for (const id of VIEW_ONLY_DRIVE_IDS) {
+      if (rawUrl.includes(id)) return true;
+    }
+    if (resolvedType === "livre" && /\bcnaem\b/i.test(displayTitle)) return true;
+    if (resolvedType === "livre" && (allowDownload === false || currentEntry?.allowDownload === false || doc?.allowDownload === false)) {
+      return true;
+    }
+    return false;
+  }, [rawUrl, resolvedType, displayTitle, allowDownload, currentEntry, doc]);
+
+  const isDownloadDisabled =
+    isStrictViewOnly ||
+    resolvedType === "corr" ||
+    currentEntry?.allowDownload === false ||
+    allowDownload === false ||
+    doc?.allowDownload === false;
+
   const canDownload = useMemo(() => {
+    // Ouvrages strictement en lecture seule (ex. CNAEM) : jamais téléchargeables, même pour les membres
+    if (isStrictViewOnly) return false;
     if (isStaff) return true;
     if (PUBLIC_DOWNLOAD_TYPES.has(resolvedType)) return true;
     if (resolvedType === "corr") return false;
@@ -101,10 +122,10 @@ export function PdfPreviewModal({
       return !resolvedType || MEMBER_DOWNLOAD_TYPES.has(resolvedType);
     }
     return false;
-  }, [isStaff, isApproved, resolvedType, currentEntry, allowDownload, doc]);
+  }, [isStrictViewOnly, isStaff, isApproved, resolvedType, currentEntry, allowDownload, doc]);
 
   const isProtected = !canDownload;
-  const needsSignupForDownload = isProtected && !isApproved && resolvedType !== "corr";
+  const needsSignupForDownload = isProtected && !isApproved && !isDownloadDisabled;
   const signupTarget = `/signup?redirect=${encodeURIComponent(
     `${location.pathname}${location.search}`
   )}`;
@@ -290,7 +311,7 @@ export function PdfPreviewModal({
             <>
               <span className="ak-pdf-protected-pill">
                 <ShieldCheck size={13} aria-hidden="true" />
-                <span className="ak-lbl">Lecture sécurisée</span>
+                <span className="ak-lbl">{isStrictViewOnly ? "Lecture seule" : "Lecture sécurisée"}</span>
               </span>
               {needsSignupForDownload && !user && (
                 <Link

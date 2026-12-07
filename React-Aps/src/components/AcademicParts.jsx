@@ -719,6 +719,21 @@ export function VideoViewSwitch({ compact, onChange }) {
   );
 }
 
+const VIEW_ONLY_BOOK_IDS = new Set(["1PNCUTDR-ALkAKzt6Wn3SBYzzDpk21vmD"]);
+
+function isViewOnlyBook(livre) {
+  if (!livre || typeof livre !== "object") return false;
+  if (livre.allowDownload === false || livre.viewOnly === true || livre.noDownload === true) {
+    return true;
+  }
+  const url = String(livre.lien || livre.url || "");
+  for (const id of VIEW_ONLY_BOOK_IDS) {
+    if (url.includes(id)) return true;
+  }
+  const titre = String(livre.titre || "");
+  return /\bcnaem\b/i.test(titre);
+}
+
 /**
  * Carte Ouvrage de référence (Bibliothèque CPGE).
  */
@@ -729,6 +744,7 @@ export function BookCard({ livre, onOpenPdf }) {
   const lien = cleanUrl(safeLivre?.lien || safeLivre?.url);
   const cover = safeLivre?.cover || null;
   const dispo = isUrlActive(lien);
+  const viewOnly = isViewOnlyBook(safeLivre);
 
   const srcs = useMemo(() => {
     if (cover) return getDriveImageUrls(cover);
@@ -793,11 +809,13 @@ export function BookCard({ livre, onOpenPdf }) {
             url: lien,
             title: fullTitle,
             docType: "livre",
+            ...(viewOnly ? { allowDownload: false } : {}),
           })
         }
-        aria-label={`Ouvrir : ${fullTitle}`}
+        aria-label={viewOnly ? `Consulter en lecture seule : ${fullTitle}` : `Ouvrir : ${fullTitle}`}
       >
         {inner}
+        {viewOnly && <span className="ak-livre-ruban">Lecture seule</span>}
       </button>
     );
   }
