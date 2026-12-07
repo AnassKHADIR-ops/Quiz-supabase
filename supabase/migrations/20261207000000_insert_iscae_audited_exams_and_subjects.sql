@@ -2,6 +2,12 @@
 -- + Official ISCAE subject cards (Mathématiques, Culture générale, Anglais, Comptabilité – Gestion, Économie).
 -- Note: ISCAE 2025 (id a5f4e0c0-66f0-4235-a434-2043532f71cb) is already present and preserved intact.
 -- Idempotent: safe to run multiple times; replaces questions if an older un-audited version of one of these 7 exams exists.
+-- Allow multiple distinct exams per subject & year (e.g. ISCAE Maths I and Maths II in 2012/2014)
+DROP INDEX IF EXISTS public.exams_subject_year_idx;
+CREATE UNIQUE INDEX IF NOT EXISTS exams_subject_year_title_idx
+  ON public.exams (subject_id, year, lower(title))
+  WHERE subject_id IS NOT NULL AND year IS NOT NULL;
+
 DO $iscae_audited_seed$
 DECLARE
   v_school_id uuid;
