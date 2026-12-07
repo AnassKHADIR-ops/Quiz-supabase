@@ -187,7 +187,7 @@ export default function IscaeSchoolGuideTabs() {
               <div className="iscae-inline-search">
                 <Search size={15} aria-hidden="true" />
                 <input
-                  type="search"
+                  type="text"
                   value={partnerQuery}
                   onChange={(e) => setPartnerQuery(e.target.value)}
                   placeholder="Filtrer par pays ou école (France, ESCP, Canada, SKEMA, Chine...)"
@@ -258,7 +258,7 @@ export default function IscaeSchoolGuideTabs() {
                 <div className="iscae-inline-search" style={{ marginBottom: 0 }}>
                   <Search size={15} aria-hidden="true" />
                   <input
-                    type="search"
+                    type="text"
                     value={testQuery}
                     onChange={(e) => setTestQuery(e.target.value)}
                     placeholder="Rechercher un profil, une entreprise, une filière (ECS, ECT, Audit, Consulting...)"

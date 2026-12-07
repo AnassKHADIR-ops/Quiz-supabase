@@ -125,7 +125,7 @@ export default function IscaeSubjectLibrary({ mode }) {
           <div className="iscae-inline-search" style={{ marginBottom: 0 }}>
             <Search size={15} aria-hidden="true" />
             <input
-              type="search"
+              type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Rechercher un thème, une année (biosécurité, Tocqueville, mondialisation, 2021...)"
@@ -238,7 +238,7 @@ export default function IscaeSubjectLibrary({ mode }) {
           <div className="iscae-inline-search" style={{ marginBottom: 0 }}>
             <Search size={15} aria-hidden="true" />
             <input
-              type="search"
+              type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Rechercher un cas ou une notion (MaroCuir, Aqua Maroc, Merise, TVA, provisions...)"
@@ -301,8 +301,11 @@ export default function IscaeSubjectLibrary({ mode }) {
   }
 
   if (mode === "economie") {
-    const ecoProg = ISCAE_GUIDE.programs.otherSubjects.find((s) =>
-      s.subject.toLowerCase().includes("économie")
+    const otherCol = ISCAE_GUIDE.syllabi?.find((s) =>
+      s.title.toLowerCase().includes("autres")
+    );
+    const ecoProg = otherCol?.items?.find((item) =>
+      item.toLowerCase().includes("économie")
     );
     return (
       <section className="iscae-library" aria-label="Annales corrigées d'Économie ISCAE">
@@ -317,7 +320,7 @@ export default function IscaeSubjectLibrary({ mode }) {
         {ecoProg && (
           <div className="iscae-ext-card" style={{ marginBottom: 20 }}>
             <h4>Programme officiel de l'épreuve d'Économie</h4>
-            <p style={{ margin: 0, color: "var(--text-muted)", lineHeight: 1.6 }}>{ecoProg.details}</p>
+            <p style={{ margin: 0, color: "var(--text-muted)", lineHeight: 1.6 }}>{ecoProg}</p>
           </div>
         )}
 
