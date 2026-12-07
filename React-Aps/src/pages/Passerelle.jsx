@@ -297,18 +297,12 @@ function Passerelle() {
         : {};
     const { url, title, docs, initialIndex = 0, docType, allowDownload } = payload;
     if (!url) return;
-    if (!docs && allowDownload === true) {
-      const newParams = new URLSearchParams(searchParams);
-      newParams.set("pdf", url);
-      if (title) newParams.set("title", title);
-      setSearchParams(newParams, { replace: false });
-    }
     setPdfModalData({
       title: title || "Document pédagogique",
       url,
       docs,
       initialIndex,
-      docType,
+      docType: docType || "cours",
       allowDownload,
       isCorrection: false,
     });

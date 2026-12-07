@@ -79,7 +79,6 @@ export default function ConcoursCpge() {
       url,
       title: `${type} · ${title}`,
       docType: isEnonce ? "sujet" : "corr",
-      allowDownload: isEnonce,
     });
   };
 

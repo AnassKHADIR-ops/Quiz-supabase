@@ -185,7 +185,6 @@ function SecureVideoModal({ chapter, videoUrl, title, onClose }) {
                       url: chapter.pdf,
                       title: `Cours PDF — ${displayTitle}`,
                       docType: "cours",
-                      allowDownload: false,
                     })
                   }
                   className="btn btn-secondary btn-sm"
@@ -202,7 +201,6 @@ function SecureVideoModal({ chapter, videoUrl, title, onClose }) {
                       url: chapter.exo,
                       title: `Exercices — ${displayTitle}`,
                       docType: "exo",
-                      allowDownload: true,
                     })
                   }
                   className="btn btn-secondary btn-sm"
@@ -219,7 +217,6 @@ function SecureVideoModal({ chapter, videoUrl, title, onClose }) {
                       url: chapter.corr,
                       title: `Correction — ${displayTitle}`,
                       docType: "corr",
-                      allowDownload: false,
                     })
                   }
                   className="btn btn-primary btn-sm"

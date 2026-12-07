@@ -133,11 +133,7 @@ export default function PasserelleBac() {
 
   const handleOpenPdf = (url, title) => {
     if (!url) return;
-    const newParams = new URLSearchParams(searchParams);
-    newParams.set("pdf", url);
-    if (title) newParams.set("title", title);
-    setSearchParams(newParams, { replace: false });
-    setPdfModalData({ title, url, docType: "exo", allowDownload: true, isCorrection: false });
+    setPdfModalData({ title, url, docType: "exo", isCorrection: false });
   };
 
   const handleOpenCorrection = (url, title) => {

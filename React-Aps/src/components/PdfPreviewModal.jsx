@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import {
   CheckCircle,
   Download,
@@ -14,14 +15,18 @@ import {
 import { useAuth } from "../context/AuthContext.jsx";
 import { getEmbedUrl, getDriveDownloadUrl } from "../utils/driveUtils.js";
 
-const LEAD_MAGNET_TYPES = new Set(["exo", "enonce", "sujet", "programme"]);
+const PUBLIC_DOWNLOAD_TYPES = new Set(["programme"]);
+const MEMBER_DOWNLOAD_TYPES = new Set(["cours", "fiche", "livre", "exo", "enonce", "sujet", "support", "download"]);
 
 /**
  * Visionneuse PDF native (<dialog closedby="any">) avec barre multi-documents intégrée
- * et politique hybride :
- * - Énoncés seuls & programmes officiels : téléchargeables librement (acquisition)
- * - Cours, fiches, ouvrages & corrigés : lecture sécurisée intégrée + filigrane discret
- * - Professeur / Admin (isStaff) : contrôle complet (téléchargement + ouverture externe)
+ * et politique plateforme membre :
+ * - Programmes officiels (`programme`) : téléchargeables librement
+ * - Cours, séances à distance, fiches, ouvrages & énoncés :
+ *     • Visiteur non inscrit / non validé : lecture sécurisée intégrée + bouton d'inscription pour télécharger
+ *     • Membre approuvé (`isApproved`) : inspection + téléchargement illimité
+ * - Corrigés PDF (`corr`) : lecture sécurisée avec filigrane nominatif pour les étudiants
+ * - Professeur / Admin (`isStaff`) : accès complet (téléchargement + ouverture externe) sur tout
  *
  * Accepte :
  * - { title, url, allowDownload, docType, onClose }
@@ -38,7 +43,8 @@ export function PdfPreviewModal({
   docType,
   onClose,
 }) {
-  const { user, isStaff } = useAuth();
+  const { user, isStaff, isApproved } = useAuth();
+  const location = useLocation();
   const dialogRef = useRef(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -73,21 +79,35 @@ export function PdfPreviewModal({
   const downloadUrl = getDriveDownloadUrl(rawUrl) || rawUrl;
   const isDriveEmbed = embedUrl.includes("drive.google.com");
 
+  const resolvedType = String(
+    currentEntry?.type || docType || doc?.type || ""
+  ).toLowerCase();
+
   const canDownload = useMemo(() => {
     if (isStaff) return true;
-    if (currentEntry) {
-      if (typeof currentEntry.allowDownload === "boolean") return currentEntry.allowDownload;
-      if (currentEntry.type) {
-        return LEAD_MAGNET_TYPES.has(String(currentEntry.type).toLowerCase());
-      }
+    if (PUBLIC_DOWNLOAD_TYPES.has(resolvedType)) return true;
+    if (resolvedType === "corr") return false;
+    if (currentEntry && typeof currentEntry.allowDownload === "boolean") {
+      return currentEntry.allowDownload && isApproved;
     }
-    if (typeof allowDownload === "boolean") return allowDownload;
-    if (typeof doc?.allowDownload === "boolean") return doc.allowDownload;
-    const resolvedType = docType || doc?.type || "";
-    return LEAD_MAGNET_TYPES.has(String(resolvedType).toLowerCase());
-  }, [isStaff, currentEntry, allowDownload, doc, docType]);
+    if (typeof allowDownload === "boolean") {
+      return allowDownload && (isApproved || PUBLIC_DOWNLOAD_TYPES.has(resolvedType));
+    }
+    if (typeof doc?.allowDownload === "boolean") {
+      return doc.allowDownload && (isApproved || PUBLIC_DOWNLOAD_TYPES.has(resolvedType));
+    }
+    // Membre inscrit & validé : téléchargement illimité des cours, séances à distance, fiches, ouvrages et énoncés
+    if (isApproved) {
+      return !resolvedType || MEMBER_DOWNLOAD_TYPES.has(resolvedType);
+    }
+    return false;
+  }, [isStaff, isApproved, resolvedType, currentEntry, allowDownload, doc]);
 
   const isProtected = !canDownload;
+  const needsSignupForDownload = isProtected && !isApproved && resolvedType !== "corr";
+  const signupTarget = `/signup?redirect=${encodeURIComponent(
+    `${location.pathname}${location.search}`
+  )}`;
 
   const watermarkText = useMemo(() => {
     if (user?.name || user?.email) {
@@ -279,6 +299,16 @@ export function PdfPreviewModal({
                 <ShieldCheck size={13} aria-hidden="true" />
                 <span className="ak-lbl">Lecture sécurisée</span>
               </span>
+              {needsSignupForDownload && !user && (
+                <Link
+                  to={signupTarget}
+                  className="ak-pdf-btn ak-pdf-dl"
+                  onClick={handleCloseClick}
+                >
+                  <Lock size={13} aria-hidden="true" />
+                  <span className="ak-lbl">Télécharger (Membre)</span>
+                </Link>
+              )}
               <button
                 type="button"
                 className="ak-pdf-btn ak-pdf-tab"

@@ -143,7 +143,28 @@ function Courses() {
               : {
                   title: titleParam || "Correction détaillée",
                   url: targetUrl,
+                  docType: "corr",
                   isCorrection: true,
+                }
+          );
+        }
+      }
+    } else if (pdfUrlParam && viewParam === "download") {
+      if (pdfChanged || approvalChanged) {
+        if (!isApproved) {
+          setAuthGateData({
+            contentType: "download",
+            title: titleParam || "Document pédagogique PDF",
+          });
+        } else {
+          setPdfModalData((prev) =>
+            prev && prev.url === pdfUrlParam
+              ? prev
+              : {
+                  title: titleParam || "Document pédagogique",
+                  url: pdfUrlParam,
+                  docType: "cours",
+                  isCorrection: false,
                 }
           );
         }
@@ -156,6 +177,7 @@ function Courses() {
             : {
                 title: titleParam || "Document pédagogique",
                 url: pdfUrlParam,
+                docType: viewParam || "cours",
                 isCorrection: false,
               }
         );
@@ -330,19 +352,12 @@ function Courses() {
         : {};
     const { url, title, docs, initialIndex = 0, docType, allowDownload } = payload;
     if (!url) return;
-    // Ne pas exposer l'URL Google Drive brute dans la barre d'adresse pour les cours / fiches protégés
-    if (!docs && allowDownload === true) {
-      const newParams = new URLSearchParams(searchParams);
-      newParams.set("pdf", url);
-      if (title) newParams.set("title", title);
-      setSearchParams(newParams, { replace: false });
-    }
     setPdfModalData({
       url,
       title: title || "Document pédagogique",
       docs,
       initialIndex,
-      docType,
+      docType: docType || "cours",
       allowDownload,
       isCorrection: false,
     });
@@ -831,9 +846,9 @@ function Courses() {
           </span>
           <div className="ak-note-txt">
             <strong>Cliquez sur un chapitre</strong> pour déployer son espace pédagogique. Les
-            fiches, énoncés et supports PDF s'ouvrent directement dans la visionneuse intégrée. Les
-            replays vidéo et corrections détaillées sont accessibles dans votre{" "}
-            <strong>Espace Membre</strong>.
+            membres inscrits bénéficient de la consultation et du{" "}
+            <strong>téléchargement illimité</strong> des cours, supports de séances à distance,
+            fiches et énoncés, ainsi que de l'accès complet aux replays vidéo et corrections détaillées.
           </div>
         </div>
 

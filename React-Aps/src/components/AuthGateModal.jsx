@@ -7,7 +7,9 @@ import {
   PlayCircle,
   CheckCircle,
   ArrowRight,
-  Sparkles,
+  Download,
+  FileText,
+  Zap,
   ShieldCheck,
   ShieldAlert,
   Clock,
@@ -103,6 +105,15 @@ export default function AuthGateModal({
       headline: "Accès Réservé aux Étudiants Inscrits",
       description:
         "Pour passer ce test interactif et enregistrer vos résultats personnalisés, un compte approuvé est nécessaire.",
+    },
+    download: {
+      badge: "Téléchargement PDF · Espace Membre",
+      badgeColor: "#1d4ed8",
+      icon: <Download size={30} />,
+      title: title ? `Télécharger : ${title}` : "Téléchargement de document PDF",
+      headline: "Téléchargement Réservé aux Membres",
+      description:
+        "La consultation en ligne est libre, mais le téléchargement illimité des cours, supports de séances à distance, fiches et énoncés est réservé aux membres inscrits et validés.",
     },
     member: {
       badge: "Accès Membre",
@@ -406,7 +417,7 @@ export default function AuthGateModal({
                 marginBottom: 8,
               }}
             >
-              <Sparkles size={13} style={{ color: "#fef08a" }} />
+              <Clock size={13} style={{ color: "#fef08a" }} />
               En attente d'approbation
             </div>
 
@@ -589,7 +600,7 @@ export default function AuthGateModal({
               border: "1px solid rgba(255, 255, 255, 0.25)",
             }}
           >
-            <Sparkles size={13} style={{ color: "#fde047" }} />
+            <ShieldCheck size={13} style={{ color: "#bfdbfe" }} />
             {baseConfig.badge}
           </div>
 
@@ -622,16 +633,16 @@ export default function AuthGateModal({
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: "0.82rem", color: "var(--text)" }}>
-              <span style={{ fontSize: "1rem" }}>🎬</span>
-              <span><strong>Vidéos & Replays HD</strong> : Explications pas-à-pas de chaque chapitre</span>
+              <Download size={15} style={{ color: "var(--primary)", flexShrink: 0 }} aria-hidden="true" />
+              <span><strong>Téléchargements PDF illimités</strong> : Cours, séances à distance, fiches et énoncés</span>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: "0.82rem", color: "var(--text)" }}>
-              <span style={{ fontSize: "1rem" }}>📝</span>
-              <span><strong>Corrections Détaillées</strong> : Démonstrations et rédactions complètes</span>
+              <PlayCircle size={15} style={{ color: "#dc2626", flexShrink: 0 }} aria-hidden="true" />
+              <span><strong>Vidéos &amp; Replays HD</strong> : Explications pas-à-pas de chaque chapitre</span>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: "0.82rem", color: "var(--text)" }}>
-              <span style={{ fontSize: "1rem" }}>⚡</span>
-              <span><strong>QCM & Concours</strong> : Entraînement interactif et suivi de progression</span>
+              <FileText size={15} style={{ color: "#059669", flexShrink: 0 }} aria-hidden="true" />
+              <span><strong>Corrections Détaillées &amp; QCM</strong> : Démonstrations complètes et suivi personnalisé</span>
             </div>
           </div>
 
