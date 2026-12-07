@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { lazy, Suspense, useId, useState } from "react";
 import {
   AlertCircle,
   Award,
@@ -12,6 +12,8 @@ import {
   TrendingUp,
 } from "./Icon.jsx";
 import { ISCAE_GUIDE } from "../data/iscaeGuideData.js";
+
+const IscaeSchoolGuideTabs = lazy(() => import("./IscaeSchoolGuideTabs.jsx"));
 
 /**
  * Vue éditoriale complète du Concours Groupe ISCAE :
@@ -349,6 +351,17 @@ export default function IscaeConcoursOverview() {
           </div>
         </details>
       </div>
+
+      <Suspense
+        fallback={
+          <div className="iscae-notice" style={{ marginTop: 18 }}>
+            <BookOpen size={15} aria-hidden="true" />
+            <p>Chargement du dossier complet Groupe ISCAE (programmes, partenaires et témoignages)…</p>
+          </div>
+        }
+      >
+        <IscaeSchoolGuideTabs />
+      </Suspense>
     </section>
   );
 }

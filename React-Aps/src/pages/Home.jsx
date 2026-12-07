@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { schoolsApi } from "../api.js";
 import {
@@ -24,9 +24,16 @@ import { useAuth } from "../context/AuthContext.jsx";
 import PdfPreviewModal from "../components/PdfPreviewModal.jsx";
 import WhatsAppContactButton from "../components/WhatsAppContactButton.jsx";
 import IscaeConcoursOverview from "../components/IscaeConcoursOverview.jsx";
-import { ISCAE_GUIDE, groupIscaeMathExams } from "../data/iscaeGuideData.js";
+import {
+  ISCAE_GUIDE,
+  getIscaeSubjectMode,
+  groupIscaeEnglishExams,
+  groupIscaeMathExams,
+} from "../data/iscaeGuideData.js";
 import { getDriveDownloadUrl } from "../utils/driveUtils.js";
 import { stripAccents } from "../utils/academicUtils.js";
+
+const IscaeSubjectLibrary = lazy(() => import("../components/IscaeSubjectLibrary.jsx"));
 
 function Home() {
   const { user, isRevoked, isPending, logout, refreshUser } = useAuth();
@@ -899,10 +906,16 @@ function Home() {
 
                       return [...orderedCards, ...extraDbSubjects].map(({ spec, dbSubject }) => {
                         const examCount = dbSubject?.exams?.length || 0;
-                        const isReady = Boolean(dbSubject && examCount > 0);
+                        const hasLibrary = Boolean(spec.libraryBadge);
+                        const isReady = Boolean(dbSubject && (examCount > 0 || hasLibrary));
                         const isClickable = Boolean(dbSubject);
 
                         if (isClickable) {
+                          const statusLabel =
+                            examCount > 0
+                              ? `${examCount} QCM disponible${examCount > 1 ? "s" : ""}`
+                              : spec.libraryBadge || "À venir";
+
                           return (
                             <button
                               type="button"
@@ -920,7 +933,7 @@ function Home() {
                               <p>{spec.subtitle || dbSubject.level || "Matière du concours ISCAE"}</p>
                               <div className="exam-card-meta" style={{ marginTop: "auto", paddingTop: 10, flexWrap: "wrap" }}>
                                 <span className={`badge ${isReady ? "badge-success" : ""}`}>
-                                  {examCount > 0 ? `${examCount} QCM disponible${examCount > 1 ? "s" : ""}` : "À venir"}
+                                  {statusLabel}
                                 </span>
                                 {spec.coef && <span className="badge">{spec.coef}</span>}
                                 {spec.duration && (
@@ -1181,78 +1194,192 @@ function Home() {
             {/* NIVEAU 4 : EXAMENS D'UNE MATIÈRE */}
             {subject && (
               <>
-                {isIscae(school) && stripAccents(subject.name || "").toLowerCase().includes("math") ? (
-                  <div>
-                    <div className="iscae-notice" role="note" style={{ marginBottom: 22 }}>
-                      <Target size={16} aria-hidden="true" />
-                      <p>
-                        <strong>Barème officiel des épreuves QCM ISCAE :</strong> +2 points par bonne réponse, −1 point par réponse fausse, 0 point en cas d'abstention. Calculatrice et documents interdits.
-                      </p>
-                    </div>
+                {(() => {
+                  const iscaeMode = isIscae(school) ? getIscaeSubjectMode(subject.name) : null;
 
-                    {groupIscaeMathExams(subject.exams || []).map((group) => (
-                      <div key={group.id} style={{ marginBottom: 28 }}>
-                        <div className="ak-sep">
-                          <div className="ak-sep-l">
-                            <span className="ak-sep-dot" aria-hidden="true" />
-                            {group.title}
+                  if (iscaeMode === "mathematiques") {
+                    return (
+                      <div>
+                        <div className="iscae-notice" role="note" style={{ marginBottom: 22 }}>
+                          <Target size={16} aria-hidden="true" />
+                          <p>
+                            <strong>Barème officiel des épreuves QCM ISCAE :</strong> +2 points par bonne réponse, −1 point par réponse fausse, 0 point en cas d'abstention. Calculatrice et documents interdits.
+                          </p>
+                        </div>
+
+                        {groupIscaeMathExams(subject.exams || []).map((group) => (
+                          <div key={group.id} style={{ marginBottom: 28 }}>
+                            <div className="ak-sep">
+                              <div className="ak-sep-l">
+                                <span className="ak-sep-dot" aria-hidden="true" />
+                                {group.title}
+                              </div>
+                              <div className="ak-sep-line" />
+                            </div>
+                            {group.subtitle && <p className="iscae-group-sub">{group.subtitle}</p>}
+                            <div className="exam-grid">
+                              {group.items.map((exam) => (
+                                <Link key={exam.id} to={`/exam/${exam.id}`} className="exam-card">
+                                  <div className="exam-card-icon">
+                                    <ClipboardList size={20} />
+                                  </div>
+                                  <h3>{exam.title}</h3>
+                                  <p>
+                                    {school?.name} • {subject.name}
+                                  </p>
+                                  <div className="exam-card-meta" style={{ flexWrap: "wrap" }}>
+                                    {exam.year && <span className="badge">{exam.year}</span>}
+                                    {exam.duration_minutes && (
+                                      <span className="badge badge-warning">
+                                        <Clock size={12} /> {exam.duration_minutes} min
+                                      </span>
+                                    )}
+                                    <span className="badge badge-success">+2 / −1 / 0</span>
+                                  </div>
+                                </Link>
+                              ))}
+                            </div>
                           </div>
-                          <div className="ak-sep-line" />
-                        </div>
-                        {group.subtitle && <p className="iscae-group-sub">{group.subtitle}</p>}
-                        <div className="exam-grid">
-                          {group.items.map((exam) => (
-                            <Link key={exam.id} to={`/exam/${exam.id}`} className="exam-card">
-                              <div className="exam-card-icon">
-                                <ClipboardList size={20} />
-                              </div>
-                              <h3>{exam.title}</h3>
-                              <p>
-                                {school?.name} • {subject.name}
-                              </p>
-                              <div className="exam-card-meta" style={{ flexWrap: "wrap" }}>
-                                {exam.year && <span className="badge">{exam.year}</span>}
-                                {exam.duration_minutes && (
-                                  <span className="badge badge-warning">
-                                    <Clock size={12} /> {exam.duration_minutes} min
-                                  </span>
-                                )}
-                                <span className="badge badge-success">+2 / −1 / 0</span>
-                              </div>
-                            </Link>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
+                        ))}
 
-                    {(subject.exams || []).length === 0 && (
-                      <p className="ak-empty">Aucun examen disponible pour cette matière.</p>
-                    )}
-                  </div>
-                ) : (
-                  <div className="exam-grid">
-                    {(subject.exams || []).map((exam) => (
-                      <Link key={exam.id} to={`/exam/${exam.id}`} className="exam-card">
-                        <div className="exam-card-icon"><ClipboardList size={20} /></div>
-                        <h3>{exam.title}</h3>
-                        <p>
-                          {school?.name} • {subject.name}
-                        </p>
-                        <div className="exam-card-meta">
-                          {exam.year && <span className="badge">{exam.year}</span>}
-                          {exam.duration_minutes && (
-                            <span className="badge badge-warning">
-                              <Clock size={12} /> {exam.duration_minutes} min
-                            </span>
-                          )}
+                        {(subject.exams || []).length === 0 && (
+                          <p className="ak-empty">Aucun examen disponible pour cette matière.</p>
+                        )}
+                      </div>
+                    );
+                  }
+
+                  if (iscaeMode === "anglais") {
+                    const englishGroups = groupIscaeEnglishExams(subject.exams || []);
+                    return (
+                      <div>
+                        <div className="iscae-notice" role="note" style={{ marginBottom: 22 }}>
+                          <Target size={16} aria-hidden="true" />
+                          <p>
+                            <strong>Épreuve d'Anglais ISCAE (1 heure — Coef. 1 à 2) :</strong>{" "}
+                            Reading Comprehension, Structure &amp; Grammar, Vocabulary (QCM corrigés 2012–2022 CPGE &amp; Enseignement Supérieur) + sujets officiels de Writing.
+                          </p>
                         </div>
-                      </Link>
-                    ))}
-                    {(subject.exams || []).length === 0 && (
-                      <p className="ak-empty">Aucun examen disponible pour cette matière.</p>
-                    )}
-                  </div>
-                )}
+
+                        {englishGroups.map((group) => (
+                          <div key={group.id} style={{ marginBottom: 28 }}>
+                            <div className="ak-sep">
+                              <div className="ak-sep-l">
+                                <span className="ak-sep-dot" aria-hidden="true" />
+                                {group.title}
+                              </div>
+                              <div className="ak-sep-line" />
+                            </div>
+                            {group.subtitle && <p className="iscae-group-sub">{group.subtitle}</p>}
+                            <div className="exam-grid">
+                              {group.items.map((exam) => (
+                                <Link key={exam.id} to={`/exam/${exam.id}`} className="exam-card">
+                                  <div className="exam-card-icon">
+                                    <ClipboardList size={20} />
+                                  </div>
+                                  <h3>{exam.title}</h3>
+                                  <p>
+                                    {school?.name} • {subject.name}
+                                  </p>
+                                  <div className="exam-card-meta" style={{ flexWrap: "wrap" }}>
+                                    {exam.year && <span className="badge">{exam.year}</span>}
+                                    {exam.duration_minutes && (
+                                      <span className="badge badge-warning">
+                                        <Clock size={12} /> {exam.duration_minutes} min
+                                      </span>
+                                    )}
+                                    <span className="badge badge-success">QCM Corrigé</span>
+                                  </div>
+                                </Link>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+
+                        {(subject.exams || []).length === 0 && (
+                          <div className="iscae-notice" role="note" style={{ marginBottom: 18 }}>
+                            <BookOpen size={16} aria-hidden="true" />
+                            <p>
+                              Les 18 QCM interactifs d'Anglais (2012–2022) s'afficheront ici dès l'exécution des migrations SQL d'Anglais dans Supabase. Les sujets officiels de Writing sont déjà consultables ci-dessous.
+                            </p>
+                          </div>
+                        )}
+
+                        <Suspense fallback={<p className="ak-empty">Chargement des sujets de Writing…</p>}>
+                          <IscaeSubjectLibrary mode="english-writing" />
+                        </Suspense>
+                      </div>
+                    );
+                  }
+
+                  if (
+                    iscaeMode === "culture-generale" ||
+                    iscaeMode === "comptabilite-gestion" ||
+                    iscaeMode === "economie"
+                  ) {
+                    return (
+                      <div>
+                        {(subject.exams || []).length > 0 && (
+                          <div style={{ marginBottom: 28 }}>
+                            <div className="ak-sep">
+                              <div className="ak-sep-l">
+                                <span className="ak-sep-dot" aria-hidden="true" />
+                                QCM interactifs disponibles
+                              </div>
+                              <div className="ak-sep-line" />
+                            </div>
+                            <div className="exam-grid">
+                              {(subject.exams || []).map((exam) => (
+                                <Link key={exam.id} to={`/exam/${exam.id}`} className="exam-card">
+                                  <div className="exam-card-icon"><ClipboardList size={20} /></div>
+                                  <h3>{exam.title}</h3>
+                                  <p>{school?.name} • {subject.name}</p>
+                                  <div className="exam-card-meta">
+                                    {exam.year && <span className="badge">{exam.year}</span>}
+                                    {exam.duration_minutes && (
+                                      <span className="badge badge-warning">
+                                        <Clock size={12} /> {exam.duration_minutes} min
+                                      </span>
+                                    )}
+                                  </div>
+                                </Link>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        <Suspense fallback={<p className="ak-empty">Chargement des annales corrigées…</p>}>
+                          <IscaeSubjectLibrary mode={iscaeMode} />
+                        </Suspense>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div className="exam-grid">
+                      {(subject.exams || []).map((exam) => (
+                        <Link key={exam.id} to={`/exam/${exam.id}`} className="exam-card">
+                          <div className="exam-card-icon"><ClipboardList size={20} /></div>
+                          <h3>{exam.title}</h3>
+                          <p>
+                            {school?.name} • {subject.name}
+                          </p>
+                          <div className="exam-card-meta">
+                            {exam.year && <span className="badge">{exam.year}</span>}
+                            {exam.duration_minutes && (
+                              <span className="badge badge-warning">
+                                <Clock size={12} /> {exam.duration_minutes} min
+                              </span>
+                            )}
+                          </div>
+                        </Link>
+                      ))}
+                      {(subject.exams || []).length === 0 && (
+                        <p className="ak-empty">Aucun examen disponible pour cette matière.</p>
+                      )}
+                    </div>
+                  );
+                })()}
               </>
             )}
           </>

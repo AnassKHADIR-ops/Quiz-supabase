@@ -209,48 +209,125 @@ export const ISCAE_GUIDE = {
       name: "Mathématiques",
       subtitle: "Maths II (ECS · Coef. 2) · Maths I (ECT/ECE · Coef. 1) · Licence Post-Bac",
       badge: "QCM officiels corrigés",
+      libraryBadge: null,
       duration: "1 h 30 – 2 h",
+      coef: "Coef. 1 à 2",
+      activeByDefault: true,
+    },
+    {
+      key: "anglais",
+      name: "Anglais",
+      subtitle: "Épreuve commune — Reading, Structure, Vocabulary (QCM) & Writing",
+      badge: "QCM & Writing (2012–2022)",
+      libraryBadge: "18 QCM + 10 sujets Writing",
+      duration: "1 h",
       coef: "Coef. 1 à 2",
       activeByDefault: true,
     },
     {
       key: "culture generale",
       name: "Culture générale",
-      subtitle: "Dissertation structurée — CPGE ECS & ECT (Coef. 2)",
-      badge: "Bientôt disponible",
+      subtitle: "Dissertations corrigées intégrales (2012–2022) — CPGE ECS & ECT",
+      badge: "13 dissertations corrigées",
+      libraryBadge: "13 dissertations corrigées",
       duration: "1 h 30",
       coef: "Coef. 2",
-      activeByDefault: false,
-    },
-    {
-      key: "anglais",
-      name: "Anglais",
-      subtitle: "Épreuve commune — Structure, Vocabulary, Reading & Writing",
-      badge: "Bientôt disponible",
-      duration: "1 h",
-      coef: "Coef. 1 à 2",
-      activeByDefault: false,
+      activeByDefault: true,
     },
     {
       key: "comptabilite",
       name: "Comptabilité – Gestion",
-      subtitle: "Management, TQG & Informatique de gestion — ECT & ES",
-      badge: "Bientôt disponible",
+      subtitle: "Management, Comptabilité générale/analytique & Informatique (2012–2022)",
+      badge: "13 annales corrigées",
+      libraryBadge: "13 annales corrigées",
       duration: "2 h",
       coef: "Coef. 2",
-      activeByDefault: false,
+      activeByDefault: true,
     },
     {
       key: "economie",
       name: "Économie",
-      subtitle: "Analyse micro/macroéconomique & politiques économiques — ES / ECE",
-      badge: "Bientôt disponible",
+      subtitle: "Annales corrigées (2017–2019), méthodologie de synthèse & programme officiel",
+      badge: "3 annales + Méthodologie",
+      libraryBadge: "3 annales + Méthodologie",
       duration: "1 h",
       coef: "Coef. 2",
-      activeByDefault: false,
+      activeByDefault: true,
     },
   ],
 };
+
+/**
+ * Détermine la catégorie de matière ISCAE à partir de son nom en base.
+ */
+export function getIscaeSubjectMode(subjectName = "") {
+  const norm = subjectName
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  if (norm.includes("math")) return "mathematiques";
+  if (norm.includes("anglais")) return "anglais";
+  if (norm.includes("culture")) return "culture-generale";
+  if (norm.includes("comptab") || norm.includes("gestion")) return "comptabilite-gestion";
+  if (norm.includes("econom")) return "economie";
+  return "other";
+}
+
+/**
+ * Regroupe les QCM d'Anglais ISCAE par filière et période
+ * (CPGE Option S, CPGE Option T, CPGE Commun 2012–2019, Enseignement Supérieur 2017–2020).
+ */
+export function groupIscaeEnglishExams(exams = []) {
+  const groups = [
+    {
+      id: "eng-cpge-s",
+      title: "CPGE Option S (ECS) — Sessions 2020 à 2022",
+      subtitle: "Reading Comprehension, Structure & Grammar, Vocabulary — QCM officiels corrigés (1 h)",
+      items: [],
+    },
+    {
+      id: "eng-cpge-t",
+      title: "CPGE Option T (ECT) — Sessions 2020 à 2022",
+      subtitle: "Reading Comprehension, Structure & Grammar, Vocabulary — QCM officiels corrigés (1 h)",
+      items: [],
+    },
+    {
+      id: "eng-cpge-commun",
+      title: "CPGE (Épreuve commune) — Sessions 2012 à 2019",
+      subtitle: "Annales QCM corrigées du Guide du Préparationnaire (Structure, Vocabulary & Reading)",
+      items: [],
+    },
+    {
+      id: "eng-es",
+      title: "Enseignement Supérieur (Bac+2 / Bac+3) — Sessions 2017 à 2020",
+      subtitle: "Épreuves officielles d'Anglais corrigées (1 h)",
+      items: [],
+    },
+    {
+      id: "eng-autres",
+      title: "Autres épreuves d'Anglais ISCAE",
+      subtitle: "",
+      items: [],
+    },
+  ];
+
+  const sorted = [...exams].sort((a, b) => (b.year || 0) - (a.year || 0));
+  for (const ex of sorted) {
+    const t = `${ex.title || ""} ${ex.description || ""}`.toLowerCase();
+    if (t.includes("enseignement supérieur") || t.includes("enseignement superieur")) {
+      groups[3].items.push(ex);
+    } else if (t.includes("option s") || t.includes("ecs")) {
+      groups[0].items.push(ex);
+    } else if (t.includes("option t") || t.includes("ect")) {
+      groups[1].items.push(ex);
+    } else if (t.includes("cpge")) {
+      groups[2].items.push(ex);
+    } else {
+      groups[4].items.push(ex);
+    }
+  }
+  return groups.filter((g) => g.items.length > 0);
+}
 
 /**
  * Regroupe les QCM de Mathématiques ISCAE par parcours officiel
