@@ -21,7 +21,9 @@ function FormattedBlocks({ text }) {
     <div className="iscae-prose">
       {blocks.map((block, i) => {
         const isHeading =
+          block.length >= 4 &&
           block.length < 95 &&
+          !/^[•·\-–—\*]+$/.test(block) &&
           (block === block.toUpperCase() ||
             /^(Introduction|Conclusion|Problématique|Plan|Dossier|Partie|Exercice|Sujet|Question|I+[\.\-\s]|1[\.\-\)]|2[\.\-\)]|3[\.\-\)]|Conseils méthodologiques)/i.test(
               block
