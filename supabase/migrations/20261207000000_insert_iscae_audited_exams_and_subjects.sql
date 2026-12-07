@@ -16,7 +16,7 @@ DECLARE
   v_c_position integer;
   v_subj record;
 BEGIN
-  -- 1. Locate or create ISCAE school (no emojis)
+  -- 1. Locate or create ISCAE school (respects icon NOT NULL constraint, no emojis)
   SELECT id INTO v_school_id FROM public.schools WHERE lower(name) = 'iscae' LIMIT 1;
   IF v_school_id IS NULL THEN
     INSERT INTO public.schools (name, type, description, icon)
@@ -24,14 +24,14 @@ BEGIN
       'ISCAE',
       'bac_plus_2',
       'Concours d''accès au Groupe ISCAE (Programme Grande École & Licence Fondamentale) : modalités, coefficients, conseils et annales QCM corrigées.',
-      NULL
+      ''
     )
     RETURNING id INTO v_school_id;
   ELSE
     UPDATE public.schools
     SET
       description = 'Concours d''accès au Groupe ISCAE (Programme Grande École & Licence Fondamentale) : modalités, coefficients, conseils et annales QCM corrigées.',
-      icon = NULL
+      icon = ''
     WHERE id = v_school_id;
   END IF;
 
