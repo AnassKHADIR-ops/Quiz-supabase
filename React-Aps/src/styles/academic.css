@@ -3086,3 +3086,695 @@ dialog.ak-dialog:fullscreen {
     padding-block-end: env(safe-area-inset-bottom, 0px);
   }
 }
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   ISCAE CONCOURS OVERVIEW — Éditorial académique minimaliste (sans émoticônes)
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.iscae-overview {
+  margin-block-end: 36px;
+}
+
+.iscae-intro-card {
+  background: var(--ak-surface);
+  border: 1px solid var(--ak-br);
+  border-radius: 20px;
+  padding: clamp(20px, 2.8vw, 32px);
+  box-shadow: var(--ak-sh-sm);
+}
+
+.iscae-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--ak-blue);
+  background: var(--ak-blue-soft);
+  padding: 5px 11px;
+  border-radius: 999px;
+  margin-block-end: 12px;
+}
+
+.iscae-title {
+  margin: 0 0 6px;
+  font-size: clamp(1.35rem, 2.1vw, 1.75rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ak-ink);
+}
+
+.iscae-subtitle {
+  margin: 0;
+  font-size: 0.94rem;
+  color: var(--ak-ink-s);
+}
+
+.iscae-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  margin-block: 22px 18px;
+}
+
+.iscae-kpi {
+  background: var(--ak-bg);
+  border: 1px solid var(--ak-br);
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.iscae-kpi-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ak-ink-s);
+}
+
+.iscae-kpi-value {
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ak-navy);
+}
+
+.iscae-kpi-note {
+  font-size: 0.8rem;
+  color: var(--ak-ink-m);
+  line-height: 1.35;
+}
+
+.iscae-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 15px;
+  border-radius: 12px;
+  background: var(--ak-blue-tint);
+  border: 1px solid var(--ak-br-accent);
+  color: var(--ak-ink-m);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.iscae-notice svg {
+  color: var(--ak-blue);
+  flex-shrink: 0;
+  margin-block-start: 2px;
+}
+
+.iscae-notice p {
+  margin: 0;
+}
+
+.iscae-ext-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ak-blue);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.iscae-ext-link:hover {
+  text-decoration: underline;
+}
+
+/* ── Déroulement en 3 étapes ── */
+.iscae-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  margin-block-end: 8px;
+}
+
+.iscae-step-card {
+  background: var(--ak-surface);
+  border: 1px solid var(--ak-br);
+  border-radius: 16px;
+  padding: 20px 22px;
+  box-shadow: var(--ak-sh-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.iscae-step-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.iscae-step-num {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--ak-navy), var(--ak-blue));
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.iscae-step-meta {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--ak-blue);
+  background: var(--ak-blue-soft);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.iscae-step-card h3 {
+  margin: 4px 0 0;
+  font-size: 1.05rem;
+  font-weight: 750;
+  color: var(--ak-ink);
+}
+
+.iscae-step-card p {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--ak-ink-m);
+  line-height: 1.55;
+}
+
+/* ── Voies d'accès ── */
+.iscae-tracks-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+.iscae-track-card {
+  background: var(--ak-surface);
+  border: 1px solid var(--ak-br);
+  border-radius: 16px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.iscae-track-code {
+  align-self: flex-start;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--ak-ink-s);
+  border: 1px solid var(--ak-br);
+  background: var(--ak-bg);
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.iscae-track-card h3 {
+  margin: 4px 0 0;
+  font-size: 0.98rem;
+  font-weight: 750;
+  color: var(--ak-ink);
+}
+
+.iscae-track-audience {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 650;
+  color: var(--ak-blue);
+}
+
+.iscae-track-detail {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+  color: var(--ak-ink-m);
+  line-height: 1.5;
+}
+
+/* ── Panel Coefficients & Table Responsive (@container) ── */
+.iscae-panel {
+  background: var(--ak-surface);
+  border: 1px solid var(--ak-br);
+  border-radius: 18px;
+  padding: clamp(18px, 2.4vw, 26px);
+  box-shadow: var(--ak-sh-sm);
+}
+
+.iscae-panel-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-block-end: 18px;
+}
+
+.iscae-panel-title {
+  margin: 0 0 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.05rem;
+  font-weight: 750;
+  color: var(--ak-ink);
+}
+
+.iscae-panel-title svg {
+  color: var(--ak-blue);
+}
+
+.iscae-panel-sub {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--ak-ink-s);
+}
+
+.iscae-segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  background: var(--ak-bg);
+  border: 1px solid var(--ak-br);
+  border-radius: 12px;
+  padding: 4px;
+}
+
+.iscae-segmented button {
+  border: 0;
+  background: transparent;
+  color: var(--ak-ink-m);
+  font-size: 0.8rem;
+  font-weight: 650;
+  padding: 7px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.18s var(--ak-ease), color 0.18s var(--ak-ease);
+}
+
+.iscae-segmented button.active {
+  background: var(--ak-surface);
+  color: var(--ak-blue);
+  box-shadow: var(--ak-sh-sm);
+}
+
+.iscae-table-wrap {
+  overflow-x: auto;
+  max-inline-size: 100%;
+  border: 1px solid var(--ak-br);
+  border-radius: 14px;
+  container-type: inline-size;
+}
+
+.iscae-table {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.88rem;
+}
+
+.iscae-table thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background: var(--ak-bg2);
+  color: var(--ak-ink);
+  font-weight: 750;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  text-align: start;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--ak-br);
+  white-space: nowrap;
+}
+
+.iscae-table tbody th,
+.iscae-table tfoot th {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--ak-surface);
+  text-align: start;
+  font-weight: 650;
+  color: var(--ak-ink);
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--ak-br);
+}
+
+.iscae-table td {
+  padding: 11px 14px;
+  color: var(--ak-ink-m);
+  border-bottom: 1px solid var(--ak-br);
+  white-space: nowrap;
+}
+
+.iscae-table .num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.iscae-table td.coef-active {
+  font-weight: 750;
+  color: var(--ak-blue);
+}
+
+.iscae-table td.coef-empty {
+  color: var(--ak-ink-s);
+  opacity: 0.6;
+}
+
+.iscae-table tbody tr:last-child th,
+.iscae-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.iscae-table tfoot th,
+.iscae-table tfoot td {
+  background: var(--ak-blue-tint);
+  color: var(--ak-ink);
+  font-weight: 800;
+  border-top: 1.5px solid var(--ak-br-accent);
+  border-bottom: 0;
+}
+
+@container (width < 560px) {
+  .iscae-table,
+  .iscae-table thead,
+  .iscae-table tbody,
+  .iscae-table tfoot,
+  .iscae-table tr,
+  .iscae-table th,
+  .iscae-table td {
+    display: block;
+  }
+
+  .iscae-table thead {
+    display: none;
+  }
+
+  .iscae-table tbody tr,
+  .iscae-table tfoot tr {
+    border-bottom: 1px solid var(--ak-br);
+    padding: 10px 12px;
+  }
+
+  .iscae-table tbody tr:last-child,
+  .iscae-table tfoot tr:last-child {
+    border-bottom: 0;
+  }
+
+  .iscae-table tbody th,
+  .iscae-table tfoot th {
+    position: static;
+    padding: 4px 0 8px;
+    border-bottom: 1px dashed var(--ak-br);
+    margin-block-end: 6px;
+    background: transparent;
+  }
+
+  .iscae-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 0;
+    border-bottom: 0;
+    white-space: normal;
+  }
+
+  .iscae-table td::before {
+    content: attr(data-label);
+    font-weight: 600;
+    font-size: 0.8rem;
+    color: var(--ak-ink-s);
+  }
+}
+
+.iscae-panel-footnote {
+  margin: 12px 0 0;
+  font-size: 0.8rem;
+  color: var(--ak-ink-s);
+  line-height: 1.45;
+}
+
+/* ── Barème QCM & Stratégie ── */
+.iscae-scoring-card {
+  margin-block-start: 16px;
+  background: var(--ak-surface);
+  border: 1px solid var(--ak-br);
+  border-radius: 18px;
+  padding: clamp(18px, 2.4vw, 24px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 20px;
+  box-shadow: var(--ak-sh-sm);
+}
+
+.iscae-scoring-left {
+  flex: 1 1 360px;
+}
+
+.iscae-scoring-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-block-end: 8px;
+  color: var(--ak-ink);
+}
+
+.iscae-scoring-heading svg {
+  color: var(--ak-blue);
+}
+
+.iscae-scoring-heading h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 750;
+}
+
+.iscae-scoring-left p {
+  margin: 0;
+  font-size: 0.87rem;
+  color: var(--ak-ink-m);
+  line-height: 1.55;
+}
+
+.iscae-scoring-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.iscae-score-pill {
+  min-inline-size: 108px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--ak-br);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.iscae-score-pill.tone-positive {
+  background: var(--ak-vert-soft);
+  border-color: rgba(21, 115, 71, 0.25);
+  color: var(--ak-vert);
+}
+
+.iscae-score-pill.tone-negative {
+  background: rgba(197, 51, 45, 0.09);
+  border-color: rgba(197, 51, 45, 0.25);
+  color: var(--ak-crimson);
+}
+
+.iscae-score-pill.tone-neutral {
+  background: var(--ak-bg);
+  color: var(--ak-ink-m);
+}
+
+.iscae-score-val {
+  font-size: 1.15rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.iscae-score-lbl {
+  font-size: 0.74rem;
+  font-weight: 650;
+}
+
+/* ── Accordéons natifs <details> (Modern Web Guidance) ── */
+.iscae-accordion-group {
+  margin-block-start: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.iscae-details {
+  background: var(--ak-surface);
+  border: 1px solid var(--ak-br);
+  border-radius: 16px;
+  box-shadow: var(--ak-sh-sm);
+  overflow: hidden;
+}
+
+.iscae-summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  font-weight: 700;
+  font-size: 0.94rem;
+  color: var(--ak-ink);
+  transition: background 0.16s var(--ak-ease);
+}
+
+.iscae-summary::-webkit-details-marker {
+  display: none;
+}
+
+.iscae-summary:hover {
+  background: var(--ak-bg);
+}
+
+.iscae-summary-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.iscae-summary-main::before {
+  content: "";
+  inline-size: 8px;
+  block-size: 8px;
+  border-inline-end: 2px solid var(--ak-blue);
+  border-block-end: 2px solid var(--ak-blue);
+  transform: rotate(-45deg);
+  flex-shrink: 0;
+  margin-inline-end: 2px;
+}
+
+.iscae-details[open] > .iscae-summary .iscae-summary-main::before {
+  transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .iscae-summary-main::before {
+    transition: transform 0.2s var(--ak-ease);
+  }
+}
+
+.iscae-summary-main svg {
+  color: var(--ak-blue);
+  flex-shrink: 0;
+}
+
+.iscae-summary-tag {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--ak-blue);
+  background: var(--ak-blue-soft);
+  padding: 4px 10px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.iscae-details-body {
+  padding: 4px 20px 20px;
+  border-top: 1px solid var(--ak-br);
+}
+
+.iscae-details-lead {
+  margin: 14px 0 14px;
+  font-size: 0.86rem;
+  color: var(--ak-ink-m);
+}
+
+.iscae-syllabi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 18px;
+  padding-block-start: 14px;
+}
+
+.iscae-syllabus-col h4 {
+  margin: 0 0 10px;
+  font-size: 0.9rem;
+  font-weight: 750;
+  color: var(--ak-ink);
+}
+
+.iscae-syllabus-col ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.iscae-syllabus-col li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--ak-ink-m);
+  line-height: 1.48;
+}
+
+.iscae-syllabus-col li svg {
+  color: var(--ak-blue);
+  flex-shrink: 0;
+  margin-block-start: 3px;
+}
+
+.iscae-thresholds-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.iscae-subtable-title {
+  margin: 0 0 8px;
+  font-size: 0.86rem;
+  font-weight: 750;
+  color: var(--ak-ink);
+}
+
+/* ── Cartes matières ISCAE (actives + emplacements à venir) ── */
+.iscae-subject-card--active {
+  border-color: var(--ak-br-accent);
+  background: linear-gradient(155deg, var(--ak-surface) 0%, var(--ak-blue-tint) 100%);
+}
+
+.iscae-subject-card--upcoming {
+  opacity: 0.78;
+  cursor: default;
+}
+
+.iscae-subject-card--upcoming:hover {
+  transform: none;
+  box-shadow: var(--ak-sh-sm);
+}
+
+.iscae-group-sub {
+  margin: -10px 0 16px;
+  font-size: 0.85rem;
+  color: var(--ak-ink-s);
+}
