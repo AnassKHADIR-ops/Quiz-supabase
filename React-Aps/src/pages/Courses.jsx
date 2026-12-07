@@ -328,9 +328,10 @@ function Courses() {
         : arg && typeof arg === "object"
         ? arg
         : {};
-    const { url, title, docs, initialIndex = 0 } = payload;
+    const { url, title, docs, initialIndex = 0, docType, allowDownload } = payload;
     if (!url) return;
-    if (!docs) {
+    // Ne pas exposer l'URL Google Drive brute dans la barre d'adresse pour les cours / fiches protégés
+    if (!docs && allowDownload === true) {
       const newParams = new URLSearchParams(searchParams);
       newParams.set("pdf", url);
       if (title) newParams.set("title", title);
@@ -341,6 +342,8 @@ function Courses() {
       title: title || "Document pédagogique",
       docs,
       initialIndex,
+      docType,
+      allowDownload,
       isCorrection: false,
     });
   };
@@ -354,17 +357,13 @@ function Courses() {
       });
       return;
     }
-    if (!docs) {
-      const newParams = new URLSearchParams(searchParams);
-      newParams.set("corr", url);
-      if (title) newParams.set("title", title);
-      setSearchParams(newParams, { replace: false });
-    }
     setPdfModalData({
       url,
       title: title || "Correction détaillée",
       docs,
       initialIndex,
+      docType: "corr",
+      allowDownload: false,
       isCorrection: true,
     });
   };
@@ -862,6 +861,8 @@ function Courses() {
           url={pdfModalData.url}
           docs={pdfModalData.docs}
           initialIndex={pdfModalData.initialIndex || 0}
+          docType={pdfModalData.docType}
+          allowDownload={pdfModalData.allowDownload}
           onClose={closePdf}
         />
       )}

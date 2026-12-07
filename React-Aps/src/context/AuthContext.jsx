@@ -49,7 +49,7 @@ function getOrCreateSessionId() {
   }
 }
 
-const AuthContext = createContext(null);
+export const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   // Synchronous optimistic restoration from localStorage cache (0ms instant render)

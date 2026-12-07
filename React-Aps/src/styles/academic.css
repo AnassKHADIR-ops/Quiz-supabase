@@ -2564,6 +2564,12 @@ dialog.ak-dialog::backdrop {
   scale: 0.96;
 }
 
+.ak-pdf-btn:focus-visible,
+.ak-pdf-sw-pill:focus-visible {
+  outline: 2px solid var(--ak-blue-2, #2563eb);
+  outline-offset: 2px;
+}
+
 .ak-pdf-dl {
   background: #132a4f;
   color: #ffffff;
@@ -2666,11 +2672,46 @@ dialog.ak-dialog::backdrop {
   border-color: #157347;
 }
 
+dialog.ak-dialog.is-expanded,
+dialog.ak-dialog:fullscreen {
+  inline-size: 100dvw;
+  block-size: 100dvh;
+  max-inline-size: 100dvw;
+  max-block-size: 100dvh;
+  border-radius: 0;
+  border: none;
+}
+
+.ak-pdf-protected-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-block-size: 32px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.05);
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  color: var(--text-muted, #475569);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  user-select: none;
+}
+
+[data-theme="dark"] .ak-pdf-protected-pill {
+  background: rgba(148, 163, 184, 0.12);
+  border-color: rgba(148, 163, 184, 0.22);
+  color: #cbd5e1;
+}
+
 .ak-pdf-body {
   position: relative;
   flex: 1;
   background: #1d2636;
   min-block-size: 0;
+  overflow: hidden;
 }
 
 .ak-pdf-loader {
@@ -2704,6 +2745,56 @@ dialog.ak-dialog::backdrop {
   block-size: 100%;
   border: 0;
   display: block;
+}
+
+/* Masque discret recouvrant le bouton pop-out (haut-droit) de Google Drive sur les PDF protégés */
+.ak-pdf-drive-shield {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 64px;
+  height: 58px;
+  z-index: 6;
+  background: #202124;
+  border-bottom-left-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(226, 232, 240, 0.5);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+  cursor: default;
+  user-select: none;
+}
+
+/* Filigrane discret anti-capture / anti-partage sur la visionneuse protégée */
+.ak-pdf-watermark {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  align-items: center;
+  padding: 36px 20px;
+}
+
+.ak-pdf-wm-row {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  gap: 56px;
+  width: 140%;
+  transform: rotate(-22deg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: rgba(15, 23, 42, 0.095);
+  text-shadow: 0 0 1px rgba(255, 255, 255, 0.32);
+  white-space: nowrap;
 }
 
 /* ══════════════════ ANIMATIONS & ACCESSIBILITÉ ══════════════════ */
@@ -3005,8 +3096,15 @@ dialog.ak-dialog::backdrop {
     gap: 8px;
   }
 
-  .ak-pdf-btn .ak-lbl {
+  .ak-pdf-btn .ak-lbl,
+  .ak-pdf-protected-pill .ak-lbl {
     display: none;
+  }
+
+  .ak-pdf-protected-pill {
+    padding: 6px;
+    min-inline-size: 32px;
+    justify-content: center;
   }
 
   .ak-pdf-btn {

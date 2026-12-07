@@ -277,13 +277,15 @@ function Passerelle() {
       });
       return;
     }
-    if (!docs) {
-      const newParams = new URLSearchParams(searchParams);
-      newParams.set("corr", url);
-      if (title) newParams.set("title", title);
-      setSearchParams(newParams, { replace: false });
-    }
-    setPdfModalData({ title, url, docs, initialIndex, isCorrection: true });
+    setPdfModalData({
+      title,
+      url,
+      docs,
+      initialIndex,
+      docType: "corr",
+      allowDownload: false,
+      isCorrection: true,
+    });
   };
 
   const openPdf = (arg, legacyTitle) => {
@@ -293,9 +295,9 @@ function Passerelle() {
         : arg && typeof arg === "object"
         ? arg
         : {};
-    const { url, title, docs, initialIndex = 0 } = payload;
+    const { url, title, docs, initialIndex = 0, docType, allowDownload } = payload;
     if (!url) return;
-    if (!docs) {
+    if (!docs && allowDownload === true) {
       const newParams = new URLSearchParams(searchParams);
       newParams.set("pdf", url);
       if (title) newParams.set("title", title);
@@ -306,6 +308,8 @@ function Passerelle() {
       url,
       docs,
       initialIndex,
+      docType,
+      allowDownload,
       isCorrection: false,
     });
   };
@@ -753,6 +757,8 @@ function Passerelle() {
           url={pdfModalData.url}
           docs={pdfModalData.docs}
           initialIndex={pdfModalData.initialIndex || 0}
+          docType={pdfModalData.docType}
+          allowDownload={pdfModalData.allowDownload}
           onClose={closePdf}
         />
       )}

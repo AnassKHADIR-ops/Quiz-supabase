@@ -74,7 +74,13 @@ export default function ConcoursCpge() {
 
   const handleOpenPdf = (url, title, type = "Sujet") => {
     if (!url) return;
-    setPdfModalData({ url, title: `${type} · ${title}` });
+    const isEnonce = String(type || "").toLowerCase() === "sujet";
+    setPdfModalData({
+      url,
+      title: `${type} · ${title}`,
+      docType: isEnonce ? "sujet" : "corr",
+      allowDownload: isEnonce,
+    });
   };
 
   const validConcoursList = useMemo(() => {
@@ -479,6 +485,8 @@ export default function ConcoursCpge() {
         <PdfPreviewModal
           title={pdfModalData.title}
           url={pdfModalData.url}
+          docType={pdfModalData.docType}
+          allowDownload={pdfModalData.allowDownload}
           onClose={() => setPdfModalData(null)}
         />
       )}

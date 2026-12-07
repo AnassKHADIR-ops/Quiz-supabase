@@ -1,15 +1,44 @@
-import React, { useEffect, useId, useRef, useState } from "react";
-import { CheckCircle, Download, ExternalLink, FileText, PenLine, X } from "./Icon.jsx";
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  CheckCircle,
+  Download,
+  ExternalLink,
+  FileText,
+  Lock,
+  Maximize,
+  Minimize,
+  PenLine,
+  ShieldCheck,
+  X,
+} from "./Icon.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
 import { getEmbedUrl, getDriveDownloadUrl } from "../utils/driveUtils.js";
 
+const LEAD_MAGNET_TYPES = new Set(["exo", "enonce", "sujet", "programme"]);
+
 /**
- * Visionneuse PDF native (<dialog closedby="any">) avec barre multi-documents intégrée.
+ * Visionneuse PDF native (<dialog closedby="any">) avec barre multi-documents intégrée
+ * et politique hybride :
+ * - Énoncés seuls & programmes officiels : téléchargeables librement (acquisition)
+ * - Cours, fiches, ouvrages & corrigés : lecture sécurisée intégrée + filigrane discret
+ * - Professeur / Admin (isStaff) : contrôle complet (téléchargement + ouverture externe)
+ *
  * Accepte :
- * - { title, url, onClose }
- * - { doc, onClose }
- * - { title, url, docs: [{ label, type, url }], initialIndex, onClose }
+ * - { title, url, allowDownload, docType, onClose }
+ * - { doc, allowDownload, docType, onClose }
+ * - { title, url, docs: [{ label, type, url, allowDownload }], initialIndex, allowDownload, docType, onClose }
  */
-export function PdfPreviewModal({ title, url, doc, docs, initialIndex = 0, onClose }) {
+export function PdfPreviewModal({
+  title,
+  url,
+  doc,
+  docs,
+  initialIndex = 0,
+  allowDownload,
+  docType,
+  onClose,
+}) {
+  const { user, isStaff } = useAuth();
   const dialogRef = useRef(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -17,6 +46,8 @@ export function PdfPreviewModal({ title, url, doc, docs, initialIndex = 0, onClo
   const titleId = useId();
   const [activeIdx, setActiveIdx] = useState(initialIndex || 0);
   const [frameLoaded, setFrameLoaded] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
 
   const validDocs = Array.isArray(docs)
     ? docs.filter((d) => d && typeof d === "object" && d.url)
@@ -24,6 +55,7 @@ export function PdfPreviewModal({ title, url, doc, docs, initialIndex = 0, onClo
   const hasSwitcher = validDocs.length >= 2;
   const safeIdx = hasSwitcher ? Math.min(Math.max(0, activeIdx), validDocs.length - 1) : 0;
   const activeDoc = hasSwitcher ? validDocs[safeIdx] : null;
+  const currentEntry = activeDoc || (validDocs.length === 1 ? validDocs[0] : null);
 
   const baseTitle =
     title ||
@@ -35,10 +67,34 @@ export function PdfPreviewModal({ title, url, doc, docs, initialIndex = 0, onClo
     ? `${activeDoc.label}${baseTitle ? ` — ${baseTitle}` : ""}`
     : baseTitle;
 
-  const rawUrl = activeDoc?.url || url || doc?.document_url || doc?.url || "";
+  const rawUrl = currentEntry?.url || url || doc?.document_url || doc?.url || "";
   const hasUrl = Boolean(rawUrl);
   const embedUrl = getEmbedUrl(rawUrl, "pdf") || rawUrl;
   const downloadUrl = getDriveDownloadUrl(rawUrl) || rawUrl;
+  const isDriveEmbed = embedUrl.includes("drive.google.com");
+
+  const canDownload = useMemo(() => {
+    if (isStaff) return true;
+    if (currentEntry) {
+      if (typeof currentEntry.allowDownload === "boolean") return currentEntry.allowDownload;
+      if (currentEntry.type) {
+        return LEAD_MAGNET_TYPES.has(String(currentEntry.type).toLowerCase());
+      }
+    }
+    if (typeof allowDownload === "boolean") return allowDownload;
+    if (typeof doc?.allowDownload === "boolean") return doc.allowDownload;
+    const resolvedType = docType || doc?.type || "";
+    return LEAD_MAGNET_TYPES.has(String(resolvedType).toLowerCase());
+  }, [isStaff, currentEntry, allowDownload, doc, docType]);
+
+  const isProtected = !canDownload;
+
+  const watermarkText = useMemo(() => {
+    if (user?.name || user?.email) {
+      return [user.name, user.email, "quiz.anasskhadir.com"].filter(Boolean).join(" · ");
+    }
+    return "Lecture personnelle · quiz.anasskhadir.com";
+  }, [user]);
 
   // Reset active index when a new document group opens
   useEffect(() => {
@@ -49,6 +105,69 @@ export function PdfPreviewModal({ title, url, doc, docs, initialIndex = 0, onClo
   useEffect(() => {
     setFrameLoaded(false);
   }, [embedUrl]);
+
+  // Track native Fullscreen API state on the dialog
+  useEffect(() => {
+    const syncFs = () => {
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      setIsFullscreen(Boolean(fsEl && fsEl === dialogRef.current));
+    };
+    document.addEventListener("fullscreenchange", syncFs);
+    document.addEventListener("webkitfullscreenchange", syncFs);
+    return () => {
+      document.removeEventListener("fullscreenchange", syncFs);
+      document.removeEventListener("webkitfullscreenchange", syncFs);
+    };
+  }, []);
+
+  // Deter Ctrl+S / Ctrl+P save/print shortcuts on protected view-only documents
+  useEffect(() => {
+    if (!hasUrl || !isProtected) return;
+    const handleKeyDown = (e) => {
+      if (e.ctrlKey || e.metaKey) {
+        const key = e.key.toLowerCase();
+        if (key === "s" || key === "p") {
+          e.preventDefault();
+        }
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown, { capture: true });
+    return () => window.removeEventListener("keydown", handleKeyDown, { capture: true });
+  }, [hasUrl, isProtected]);
+
+  const toggleInAppFullscreen = useCallback(async () => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (fsEl) {
+      try {
+        if (document.exitFullscreen) await document.exitFullscreen();
+        else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+      } catch {
+        setIsExpanded(false);
+      }
+      return;
+    }
+
+    if (dialog.requestFullscreen) {
+      try {
+        await dialog.requestFullscreen();
+        return;
+      } catch {
+        // Fallback to maximized dialog viewport
+      }
+    } else if (dialog.webkitRequestFullscreen) {
+      try {
+        await dialog.webkitRequestFullscreen();
+        return;
+      } catch {
+        // Fallback to maximized dialog viewport
+      }
+    }
+
+    setIsExpanded((prev) => !prev);
+  }, []);
 
   // Native <dialog> showModal() + close event + Safari pointer-position light-dismiss fallback.
   // Depends only on `hasUrl` (never on `rawUrl` or `onClose`) so parent re-renders
@@ -67,6 +186,7 @@ export function PdfPreviewModal({ title, url, doc, docs, initialIndex = 0, onClo
 
     const handleClose = () => {
       dialog.returnValue = "";
+      setIsExpanded(false);
       // Ignore stale queued `close` events fired asynchronously after a cleanup->remount
       // cycle (e.g. React 18 StrictMode) when the dialog has already been re-opened.
       if (dialog.open) return;
@@ -137,12 +257,15 @@ export function PdfPreviewModal({ title, url, doc, docs, initialIndex = 0, onClo
 
   if (!hasUrl) return null;
 
+  const isWideView = isFullscreen || isExpanded;
+
   return (
     <dialog
       ref={dialogRef}
-      className="ak-dialog"
+      className={`ak-dialog ${isExpanded ? "is-expanded" : ""}`}
       closedby="any"
       aria-labelledby={titleId}
+      onContextMenu={isProtected ? (e) => e.preventDefault() : undefined}
     >
       <div className="ak-pdf-head">
         <span className="ak-pdf-badge">PDF</span>
@@ -150,29 +273,52 @@ export function PdfPreviewModal({ title, url, doc, docs, initialIndex = 0, onClo
           {displayTitle}
         </h1>
         <div className="ak-pdf-actions">
-          {downloadUrl && (
-            <a
-              className="ak-pdf-btn ak-pdf-dl"
-              href={downloadUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Télécharger le document"
-            >
-              <Download size={14} />
-              <span className="ak-lbl">Télécharger</span>
-            </a>
-          )}
-          {rawUrl && (
-            <a
-              className="ak-pdf-btn ak-pdf-tab"
-              href={rawUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Ouvrir en plein écran dans un nouvel onglet"
-            >
-              <ExternalLink size={14} />
-              <span className="ak-lbl">Plein écran</span>
-            </a>
+          {isProtected ? (
+            <>
+              <span className="ak-pdf-protected-pill">
+                <ShieldCheck size={13} aria-hidden="true" />
+                <span className="ak-lbl">Lecture sécurisée</span>
+              </span>
+              <button
+                type="button"
+                className="ak-pdf-btn ak-pdf-tab"
+                onClick={toggleInAppFullscreen}
+                aria-pressed={isWideView}
+                aria-label={isWideView ? "Réduire l'affichage" : "Plein écran"}
+              >
+                {isWideView ? (
+                  <Minimize size={14} aria-hidden="true" />
+                ) : (
+                  <Maximize size={14} aria-hidden="true" />
+                )}
+                <span className="ak-lbl">{isWideView ? "Réduire" : "Plein écran"}</span>
+              </button>
+            </>
+          ) : (
+            <>
+              {downloadUrl && (
+                <a
+                  className="ak-pdf-btn ak-pdf-dl"
+                  href={downloadUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <Download size={14} aria-hidden="true" />
+                  <span className="ak-lbl">Télécharger</span>
+                </a>
+              )}
+              {rawUrl && (
+                <a
+                  className="ak-pdf-btn ak-pdf-tab"
+                  href={rawUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <ExternalLink size={14} aria-hidden="true" />
+                  <span className="ak-lbl">Ouvrir</span>
+                </a>
+              )}
+            </>
           )}
           <button
             type="button"
@@ -181,7 +327,7 @@ export function PdfPreviewModal({ title, url, doc, docs, initialIndex = 0, onClo
             aria-label="Fermer la visionneuse"
             autoFocus
           >
-            <X size={16} />
+            <X size={16} aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -202,7 +348,13 @@ export function PdfPreviewModal({ title, url, doc, docs, initialIndex = 0, onClo
                 className={`ak-pdf-sw-pill ${isOn ? "on" : ""} ${isCorr ? "is-corr" : ""}`}
                 onClick={() => setActiveIdx(idx)}
               >
-                {isCorr ? <CheckCircle size={13} /> : isExo ? <PenLine size={13} /> : <FileText size={13} />}
+                {isCorr ? (
+                  <CheckCircle size={13} aria-hidden="true" />
+                ) : isExo ? (
+                  <PenLine size={13} aria-hidden="true" />
+                ) : (
+                  <FileText size={13} aria-hidden="true" />
+                )}
                 <span>{item.label}</span>
               </button>
             );
@@ -210,7 +362,7 @@ export function PdfPreviewModal({ title, url, doc, docs, initialIndex = 0, onClo
         </div>
       )}
 
-      <div className="ak-pdf-body">
+      <div className={`ak-pdf-body ${isProtected ? "is-protected" : ""}`}>
         {!frameLoaded && (
           <div className="ak-pdf-loader" aria-hidden="true">
             <div className="ak-pdf-spinner" />
@@ -223,8 +375,29 @@ export function PdfPreviewModal({ title, url, doc, docs, initialIndex = 0, onClo
           src={embedUrl}
           allow="autoplay; fullscreen"
           allowFullScreen
+          referrerPolicy="no-referrer"
           onLoad={() => setFrameLoaded(true)}
         />
+        {isProtected && isDriveEmbed && (
+          <div
+            className="ak-pdf-drive-shield"
+            aria-hidden="true"
+            title="Document réservé à la lecture sur la plateforme"
+            onContextMenu={(e) => e.preventDefault()}
+          >
+            <Lock size={14} aria-hidden="true" />
+          </div>
+        )}
+        {isProtected && (
+          <div className="ak-pdf-watermark" aria-hidden="true">
+            {[0, 1, 2].map((rowIdx) => (
+              <div key={rowIdx} className="ak-pdf-wm-row">
+                <span>{watermarkText}</span>
+                <span>{watermarkText}</span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </dialog>
   );

@@ -1099,7 +1099,12 @@ function Home() {
       </main>
 
       {previewDoc && (
-        <PdfPreviewModal doc={previewDoc} onClose={() => setPreviewDoc(null)} />
+        <PdfPreviewModal
+          doc={previewDoc}
+          docType="programme"
+          allowDownload={true}
+          onClose={() => setPreviewDoc(null)}
+        />
       )}
     </div>
   );

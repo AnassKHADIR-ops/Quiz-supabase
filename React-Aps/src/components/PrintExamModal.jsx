@@ -2,9 +2,18 @@ import { useState, useEffect, useLayoutEffect, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
 import MathText from "./MathText.jsx";
 import { examsApi } from "../api.js";
-import { AlertTriangle, CheckCircle, Columns2, FileText, Printer, Rows3, Sparkles, X } from "lucide-react";
+import { useAuth } from "../context/AuthContext.jsx";
+import { AlertTriangle, CheckCircle, Columns2, FileText, Printer, Rows3, ShieldCheck, X } from "lucide-react";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
+
+function escapeCssString(value = "") {
+  return String(value)
+    .replace(/[\r\n]+/g, " ")
+    .replace(/\\/g, "\\\\")
+    .replace(/"/g, '\\"')
+    .trim();
+}
 
 function isCompactChoiceList(choices = []) {
   if (!choices.length) return true;
@@ -44,10 +53,12 @@ function splitSolutionParagraphs(text = "") {
 }
 
 export default function PrintExamModal({ exam, initialMode = "statement", onClose }) {
+  const { user, isStaff } = useAuth();
   const [mode, setMode] = useState(initialMode); // "statement" | "solution"
   const [columns, setColumns] = useState(2); // 2 (Journal) | 1 (Classique)
   const [density, setDensity] = useState("compact"); // "compact" | "comfort"
   const [showAnswerGrid, setShowAnswerGrid] = useState(true);
+  const [previewWatermark, setPreviewWatermark] = useState(false);
   const [fullExam, setFullExam] = useState(exam);
   const [loading, setLoading] = useState(false);
   const docRef = useRef(null);
@@ -101,6 +112,52 @@ export default function PrintExamModal({ exam, initialMode = "statement", onClos
     [questions]
   );
 
+  const printDateLabel = useMemo(
+    () =>
+      new Date().toLocaleDateString("fr-FR", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      }),
+    []
+  );
+
+  // Option B (Filigrane social dynamique) :
+  // - Énoncé seul : libre d'impression sans filigrane avec signature marketing d'acquisition.
+  // - Corrigé officiel : imprimable par l'étudiant après soumission avec filigrane nominatif
+  //   automatique sur chaque page A4. Le professeur garde un exemplaire propre (et peut prévisualiser le filigrane).
+  const isSolutionUnlocked = mode === "solution" && hasSolutions;
+  const isWatermarked = isSolutionUnlocked && (!isStaff || previewWatermark);
+  const watermarkName = isStaff && previewWatermark ? "Prénom Nom" : user?.name || "Étudiant";
+  const watermarkEmail =
+    isStaff && previewWatermark ? "etudiant@exemple.com" : user?.email || "";
+  const holderDisplay = watermarkEmail
+    ? `${watermarkName} (${watermarkEmail})`
+    : watermarkName;
+  const watermarkSecondary = [watermarkEmail, "quiz.anasskhadir.com"].filter(Boolean).join(" · ");
+
+  const pageFooterLeft =
+    mode === "statement"
+      ? "Corrigé détaillé et entraînement sur quiz.anasskhadir.com — Pr. Anass Khadir"
+      : isWatermarked
+      ? `Exemplaire personnel · ${watermarkName}${watermarkEmail ? ` · ${watermarkEmail}` : ""} · ${printDateLabel}`
+      : "Corrigé officiel · quiz.anasskhadir.com — Pr. Anass Khadir";
+
+  const dynamicPageStyle = `
+    @media print {
+      @page {
+        @bottom-left {
+          content: "${escapeCssString(pageFooterLeft)}";
+          font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif;
+          font-size: 6.7pt;
+          color: #64748b;
+          vertical-align: top;
+          padding-top: 2mm;
+        }
+      }
+    }
+  `;
+
   // Auto-scale any wide KaTeX display formulas so they never overflow a 2-column journal width
   useLayoutEffect(() => {
     const root = docRef.current;
@@ -151,10 +208,27 @@ export default function PrintExamModal({ exam, initialMode = "statement", onClos
     `print-cols-${columns}`,
     `print-density-${density}`,
     mode === "solution" ? "print-mode-solution" : "print-mode-statement",
-  ].join(" ");
+    isWatermarked ? "is-watermarked" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   const modalContent = (
     <div className="print-portal-root">
+      <style>{dynamicPageStyle}</style>
+      {/* Print-only fixed watermark rooted directly on body portal so it repeats on EVERY A4 page */}
+      {isWatermarked && (
+        <div className="print-fixed-watermark" aria-hidden="true">
+          {[0, 1, 2].map((bandIdx) => (
+            <div key={bandIdx} className="print-wm-band">
+              <span className="print-wm-primary">
+                EXEMPLAIRE PERSONNEL · {String(watermarkName).toUpperCase()}
+              </span>
+              <span className="print-wm-secondary">{watermarkSecondary}</span>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="modal-backdrop print-modal-backdrop" onMouseDown={onClose}>
         <div
           className="card print-modal-card"
@@ -175,7 +249,7 @@ export default function PrintExamModal({ exam, initialMode = "statement", onClos
                 className={`btn btn-sm ${mode === "solution" ? "btn-primary" : "btn-secondary"}`}
                 onClick={() => setMode("solution")}
               >
-                <Sparkles size={14} /> 2. Sujet + Corrigé
+                <CheckCircle size={14} /> 2. Sujet + Corrigé
               </button>
             </div>
 
@@ -188,7 +262,7 @@ export default function PrintExamModal({ exam, initialMode = "statement", onClos
                   onClick={() => setColumns(2)}
                   title="Format journal académique sur 2 colonnes"
                 >
-                  <Columns2 size={14} /> 2 colonnes (Journal)
+                  <Columns2 size={14} /> 2 colonnes
                 </button>
                 <button
                   type="button"
@@ -230,6 +304,17 @@ export default function PrintExamModal({ exam, initialMode = "statement", onClos
                   <span>Grille QCM</span>
                 </label>
               )}
+
+              {isSolutionUnlocked && isStaff && (
+                <label className="print-grid-toggle">
+                  <input
+                    type="checkbox"
+                    checked={previewWatermark}
+                    onChange={(e) => setPreviewWatermark(e.target.checked)}
+                  />
+                  <span>Aperçu filigrane élève</span>
+                </label>
+              )}
             </div>
 
             <div className="print-toolbar-group">
@@ -254,9 +339,18 @@ export default function PrintExamModal({ exam, initialMode = "statement", onClos
           </div>
 
           <div className="print-controls print-tip-bar">
-            <span>
-              Format A4 ({columns === 2 ? "2 colonnes" : "1 colonne"}, {density === "compact" ? "compact" : "confort"}). Dans la fenêtre d'impression, activez <em>« Graphiques d'arrière-plan »</em> et décochez <em>« En-têtes et pieds de page »</em>.
-            </span>
+            {isWatermarked ? (
+              <span className="print-tip-wm">
+                <ShieldCheck size={13} aria-hidden="true" />
+                <span>
+                  Exemplaire personnel attribué à <strong>{holderDisplay}</strong> — filigrane discret appliqué sur chaque page A4. Activez <em>« Graphiques d'arrière-plan »</em> et décochez <em>« En-têtes et pieds de page »</em>.
+                </span>
+              </span>
+            ) : (
+              <span>
+                Format A4 ({columns === 2 ? "2 colonnes" : "1 colonne"}, {density === "compact" ? "compact" : "confort"}). Dans la fenêtre d'impression, activez <em>« Graphiques d'arrière-plan »</em> et décochez <em>« En-têtes et pieds de page »</em>.
+              </span>
+            )}
           </div>
 
           {loading && (
@@ -272,6 +366,20 @@ export default function PrintExamModal({ exam, initialMode = "statement", onClos
           {!loading && (
             <div className="print-preview-stage">
               <article ref={docRef} className={docClassName}>
+                {/* On-screen preview watermark bands (hidden in @media print, where .print-fixed-watermark takes over) */}
+                {isWatermarked && (
+                  <div className="print-preview-watermark" aria-hidden="true">
+                    {[0, 1, 2, 3, 4, 5, 6, 7].map((bandIdx) => (
+                      <div key={bandIdx} className="print-wm-band">
+                        <span className="print-wm-primary">
+                          EXEMPLAIRE PERSONNEL · {String(watermarkName).toUpperCase()}
+                        </span>
+                        <span className="print-wm-secondary">{watermarkSecondary}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 {/* Minimalist Journal Masthead */}
                 <header className="print-header print-journal-header">
                   <div className="print-journal-topbar">
@@ -294,6 +402,18 @@ export default function PrintExamModal({ exam, initialMode = "statement", onClos
                     <p className="print-journal-desc">{currentExam.description}</p>
                   )}
                 </header>
+
+                {/* Personalized Ownership Strip (Solution Mode — Option B) */}
+                {isWatermarked && (
+                  <div className="print-personal-strip">
+                    <span>
+                      <strong>Exemplaire personnel :</strong> {holderDisplay}
+                    </span>
+                    <span>
+                      Édité le {printDateLabel} · Usage personnel — partage non autorisé
+                    </span>
+                  </div>
+                )}
 
                 {/* Compact 1-Line Student Info Strip (Statement mode only) */}
                 {mode === "statement" && (
@@ -452,7 +572,7 @@ export default function PrintExamModal({ exam, initialMode = "statement", onClos
 
                 {/* On-screen preview footer (Print uses native @page running footer + page X / Y) */}
                 <footer className="print-footer print-journal-footer">
-                  <span>quiz.anasskhadir.com — Pr. Anass Khadir</span>
+                  <span>{pageFooterLeft}</span>
                   <span>
                     {currentExam.title} • {mode === "statement" ? "Énoncé A4" : "Corrigé A4"}
                   </span>

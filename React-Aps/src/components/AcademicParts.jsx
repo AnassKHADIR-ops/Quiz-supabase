@@ -128,7 +128,14 @@ export function FicheCard({ fiche, chapTitre, onOpenPdf }) {
       <button
         type="button"
         className="ak-doc-card"
-        onClick={() => onOpenPdf({ url, title: `${titre}${chapTitre ? ` — ${chapTitre}` : ""}` })}
+        onClick={() =>
+          onOpenPdf({
+            url,
+            title: `${titre}${chapTitre ? ` — ${chapTitre}` : ""}`,
+            docType: "fiche",
+            allowDownload: false,
+          })
+        }
         aria-label={`Ouvrir : ${titre}`}
       >
         {inner}
@@ -189,9 +196,16 @@ export function SessionVideoCard({
         title: `${titre}${chapTitre ? ` — ${chapTitre}` : ""}`,
         docs: openableSupports,
         initialIndex: idx,
+        docType: sup.type || "cours",
+        allowDownload: sup.type === "exo",
       });
     } else {
-      onOpenPdf({ url: sup.url, title: docTitle });
+      onOpenPdf({
+        url: sup.url,
+        title: docTitle,
+        docType: sup.type || "cours",
+        allowDownload: sup.type === "exo",
+      });
     }
   };
 
@@ -469,6 +483,8 @@ export function CoursePdfLine({ doc, chapTitre, onOpenPdf }) {
                   title: `${titre}${chapTitre ? ` — ${chapTitre}` : ""}`,
                   docs: supports.length > 1 ? supports : undefined,
                   initialIndex: 0,
+                  docType: "cours",
+                  allowDownload: false,
                 })
               }
             >
@@ -541,6 +557,8 @@ export function ExerciseTdLine({
                 onOpenPdf({
                   url: exoUrl,
                   title: `${titre} — Énoncé${chapTitre ? ` — ${chapTitre}` : ""}`,
+                  docType: "exo",
+                  allowDownload: true,
                 })
               }
             >
@@ -775,7 +793,14 @@ export function BookCard({ livre, onOpenPdf }) {
       <button
         type="button"
         className="ak-livre"
-        onClick={() => onOpenPdf({ url: lien, title: fullTitle })}
+        onClick={() =>
+          onOpenPdf({
+            url: lien,
+            title: fullTitle,
+            docType: "livre",
+            allowDownload: false,
+          })
+        }
         aria-label={`Ouvrir : ${fullTitle}`}
       >
         {inner}

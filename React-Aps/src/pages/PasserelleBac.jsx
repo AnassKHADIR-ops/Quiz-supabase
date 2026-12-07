@@ -137,7 +137,7 @@ export default function PasserelleBac() {
     newParams.set("pdf", url);
     if (title) newParams.set("title", title);
     setSearchParams(newParams, { replace: false });
-    setPdfModalData({ title, url, isCorrection: false });
+    setPdfModalData({ title, url, docType: "exo", allowDownload: true, isCorrection: false });
   };
 
   const handleOpenCorrection = (url, title) => {
@@ -149,11 +149,7 @@ export default function PasserelleBac() {
       });
       return;
     }
-    const newParams = new URLSearchParams(searchParams);
-    newParams.set("corr", url);
-    if (title) newParams.set("title", title);
-    setSearchParams(newParams, { replace: false });
-    setPdfModalData({ title, url, isCorrection: true });
+    setPdfModalData({ title, url, docType: "corr", allowDownload: false, isCorrection: true });
   };
 
   const handleOpenVideo = (url, title) => {
@@ -560,6 +556,8 @@ export default function PasserelleBac() {
         <PdfPreviewModal
           title={pdfModalData.title}
           url={pdfModalData.url}
+          docType={pdfModalData.docType}
+          allowDownload={pdfModalData.allowDownload}
           onClose={handleClosePdf}
         />
       )}
