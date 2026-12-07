@@ -109,13 +109,6 @@ export function PdfPreviewModal({
     `${location.pathname}${location.search}`
   )}`;
 
-  const watermarkText = useMemo(() => {
-    if (user?.name || user?.email) {
-      return [user.name, user.email, "quiz.anasskhadir.com"].filter(Boolean).join(" · ");
-    }
-    return "Lecture personnelle · quiz.anasskhadir.com";
-  }, [user]);
-
   // Reset active index when a new document group opens
   useEffect(() => {
     setActiveIdx(initialIndex || 0);
@@ -416,16 +409,6 @@ export function PdfPreviewModal({
             onContextMenu={(e) => e.preventDefault()}
           >
             <Lock size={14} aria-hidden="true" />
-          </div>
-        )}
-        {isProtected && (
-          <div className="ak-pdf-watermark" aria-hidden="true">
-            {[0, 1, 2].map((rowIdx) => (
-              <div key={rowIdx} className="ak-pdf-wm-row">
-                <span>{watermarkText}</span>
-                <span>{watermarkText}</span>
-              </div>
-            ))}
           </div>
         )}
       </div>

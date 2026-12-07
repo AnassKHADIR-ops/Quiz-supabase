@@ -2401,37 +2401,6 @@
   user-select: none;
 }
 
-/* Filigrane diagonal discret sur la visionneuse du site */
-#cours-mp-w .pdf-watermark {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  pointer-events: none;
-  user-select: none;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-around;
-  align-items: center;
-  padding: 36px 20px;
-}
-
-#cours-mp-w .pdf-wm-row {
-  display: flex;
-  justify-content: space-around;
-  align-items: center;
-  gap: 56px;
-  width: 145%;
-  transform: rotate(-22deg);
-  font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: .04em;
-  color: rgba(15, 23, 42, .09);
-  text-shadow: 0 0 1px rgba(255, 255, 255, .32);
-  white-space: nowrap;
-}
-
 @keyframes cours_mp_w_up {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
@@ -2992,11 +2961,6 @@
       <iframe id="cmp-modal-frame" title="Aperçu du document" allow="autoplay; fullscreen" allowfullscreen referrerpolicy="no-referrer"></iframe>
       <div class="pdf-drive-shield" id="cmp-modal-shield" aria-hidden="true" title="Consultation sur le site — Téléchargement sur quiz.anasskhadir.com">
         <svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-      </div>
-      <div class="pdf-watermark" id="cmp-modal-wm" aria-hidden="true">
-        <div class="pdf-wm-row"><span class="js-wm-txt">anasskhadir.com · Lecture en ligne · Téléchargement sur quiz.anasskhadir.com</span><span class="js-wm-txt">anasskhadir.com · Lecture en ligne · Téléchargement sur quiz.anasskhadir.com</span></div>
-        <div class="pdf-wm-row"><span class="js-wm-txt">anasskhadir.com · Lecture en ligne · Téléchargement sur quiz.anasskhadir.com</span><span class="js-wm-txt">anasskhadir.com · Lecture en ligne · Téléchargement sur quiz.anasskhadir.com</span></div>
-        <div class="pdf-wm-row"><span class="js-wm-txt">anasskhadir.com · Lecture en ligne · Téléchargement sur quiz.anasskhadir.com</span><span class="js-wm-txt">anasskhadir.com · Lecture en ligne · Téléchargement sur quiz.anasskhadir.com</span></div>
       </div>
     </div>
   </dialog>
@@ -5148,15 +5112,6 @@
     }
     if (modalDlLblEl) {
       modalDlLblEl.textContent = isTeaserCorr ? "Tous les corrigés (Membre)" : "Télécharger (Membre)";
-    }
-
-    var wmTxt = isTeaserCorr
-      ? "Extrait gratuit · anasskhadir.com · Corrigés complets sur quiz.anasskhadir.com"
-      : "anasskhadir.com · Lecture en ligne · Téléchargement sur quiz.anasskhadir.com";
-    if (modalEl) {
-      modalEl.querySelectorAll(".js-wm-txt").forEach(function (span) {
-        span.textContent = wmTxt;
-      });
     }
   }
 

@@ -2766,37 +2766,6 @@ dialog.ak-dialog:fullscreen {
   user-select: none;
 }
 
-/* Filigrane discret anti-capture / anti-partage sur la visionneuse protégée */
-.ak-pdf-watermark {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  pointer-events: none;
-  user-select: none;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-around;
-  align-items: center;
-  padding: 36px 20px;
-}
-
-.ak-pdf-wm-row {
-  display: flex;
-  justify-content: space-around;
-  align-items: center;
-  gap: 56px;
-  width: 140%;
-  transform: rotate(-22deg);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif;
-  font-size: 12.5px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: rgba(15, 23, 42, 0.095);
-  text-shadow: 0 0 1px rgba(255, 255, 255, 0.32);
-  white-space: nowrap;
-}
-
 /* ══════════════════ ANIMATIONS & ACCESSIBILITÉ ══════════════════ */
 @keyframes akFadeUp {
   from { opacity: 0; transform: translateY(10px); }
