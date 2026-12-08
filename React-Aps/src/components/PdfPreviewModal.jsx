@@ -344,8 +344,9 @@ export function PdfPreviewModal({
                 <a
                   className="ak-pdf-btn ak-pdf-dl"
                   href={downloadUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  download={downloadUrl.startsWith("/") ? "" : undefined}
+                  target={downloadUrl.startsWith("/") ? undefined : "_blank"}
+                  rel={downloadUrl.startsWith("/") ? undefined : "noopener noreferrer"}
                 >
                   <Download size={14} aria-hidden="true" />
                   <span className="ak-lbl">Télécharger</span>

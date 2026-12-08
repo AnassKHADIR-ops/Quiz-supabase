@@ -1200,12 +1200,16 @@ function Home() {
                   if (iscaeMode === "mathematiques") {
                     return (
                       <div>
-                        <div className="iscae-notice" role="note" style={{ marginBottom: 22 }}>
+                        <div className="iscae-notice" role="note" style={{ marginBottom: 18 }}>
                           <Target size={16} aria-hidden="true" />
                           <p>
                             <strong>Barème officiel des épreuves QCM ISCAE :</strong> +2 points par bonne réponse, −1 point par réponse fausse, 0 point en cas d'abstention. Calculatrice et documents interdits.
                           </p>
                         </div>
+
+                        <Suspense fallback={null}>
+                          <IscaeSubjectLibrary mode="maths-pdfs" />
+                        </Suspense>
 
                         {groupIscaeMathExams(subject.exams || []).map((group) => (
                           <div key={group.id} style={{ marginBottom: 28 }}>
@@ -1253,13 +1257,17 @@ function Home() {
                     const englishGroups = groupIscaeEnglishExams(subject.exams || []);
                     return (
                       <div>
-                        <div className="iscae-notice" role="note" style={{ marginBottom: 22 }}>
+                        <div className="iscae-notice" role="note" style={{ marginBottom: 18 }}>
                           <Target size={16} aria-hidden="true" />
                           <p>
                             <strong>Épreuve d'Anglais ISCAE (1 heure — Coef. 1 à 2) :</strong>{" "}
-                            Reading Comprehension, Structure &amp; Grammar, Vocabulary (QCM corrigés 2012–2022 CPGE &amp; Enseignement Supérieur) + sujets officiels de Writing.
+                            Reading Comprehension, Structure &amp; Grammar, Vocabulary (QCM corrigés 2012–2022) + sujets officiels de Writing et recueils PDF.
                           </p>
                         </div>
+
+                        <Suspense fallback={null}>
+                          <IscaeSubjectLibrary mode="anglais-pdfs" />
+                        </Suspense>
 
                         {englishGroups.map((group) => (
                           <div key={group.id} style={{ marginBottom: 28 }}>

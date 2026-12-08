@@ -1,11 +1,67 @@
-// Auto-generated from Guide du Préparationnaire ISCAE (4e éd., p. 6-27 & p. 1063-1119)
+// Curated & structured from Guide du Préparationnaire ISCAE (4e éd., p. 6-27 & p. 1063-1119)
 export const ISCAE_SCHOOL_EXTENDED = {
-  "sourceNote": "Synthèse intégrale issue du Guide du Préparationnaire — Master Grande École ISCAE (4e édition, mars 2023, Mehdi Kabbadj, 1 120 pages).",
+  "sourceNote": "Synthèse structurée issue du Guide du Préparationnaire — Master Grande École ISCAE (4e édition, mars 2023, Mehdi Kabbadj).",
+  "pdfUrl": "/pdfs/iscae/officiel/iscae-guide-presentation-pge-oral-temoignages.pdf",
+  "noticePdfUrl": "/pdfs/iscae/officiel/iscae-notice-deroulement-programmes-2017-2018.pdf",
   "presentation": {
-    "about": "QU'EST-CE QUE LE GROUPE ISCAE ?\n\nLe groupe Institut Supérieur de Commerce et d'Administration des Entreprises (ISCAE), premier établissement public d'enseignement supérieur de gestion au Maroc, sous tutelle du Ministère de l'Industrie, du Commerce, de l'Économie verte et Numérique.",
-    "history": "ISCAE : LA SUCCESS-STORY À LA MAROCAINE\n\nEn 1971, Feu sa Majesté Hassan II demande à ses ministres de proposer un projet original qui cadre avec la conjoncture. La création d'un institut supérieur dont la formation et les méthodes pédagogiques marqueront une rupture avec l'enseignement classique a été proposée, et l'engouement Royal a été manifeste dès le début. Un enthousiasme illustré clairement par l'allocution prononcée 20 ans après le 21 juillet 1990 : « l'Institut Supérieur de Commerce et d'Administration des Entreprises, institution fondée et dont je suis le père spirituel… » Un saut qualitatif dans notre système éducatif alors conventionnel est marqué. Étant de surcroît le premier établissement public d'enseignement supérieur doté de la personnalité morale et de l'autonomie financière, l'ISCAE allait ainsi ouvrir la voie à des réformes qui n'avaient que trop tardé ; en effet, en 1995, une nouvelle antenne s'ouvre à Rabat et une voit le jour en 2002 à Conakry en Guinée. À marche forcée, l'ISCAE se taille alors au fil des ans et des flux de dizaines de promotion de lauréats qui se sont succédé un statut particulier, enviable, où l'innovation pédagogique est une préoccupation, où la formation des élites économiques est une priorité, et où la réceptivité aux mutations profondes du Maroc est une exigence. Lors des dernières années, l'ISCAE a entamé une nouvelle phase dans sa mutation, un statut de groupe, un nouveau cycle grande-école remplaçant son ainé, le cycle normal, un nouveau cycle doctoral, le retour du cycle bachelor en 2018 et même une nouvelle identité visuelle ont vu le jour.\n\nOBJECTIFS DU GROUPE ISCAE\n\nL'enseignement dispensé couvre les techniques managériales, commerciales, financières et comptables. L'Institut forme des gestionnaires polyvalents, mais aussi des spécialistes dans des domaines tels que le Commerce International, l'Expertise Comptable, le Marketing ou la Gestion des Affaires Internationales. Le Groupe ISCAE se distingue également par la mise en place d'une formation continue pour les cadres en exercice.",
-    "governance": "ADMINISTRATION DU GROUPE ISCAE\n\nLe prestigieux établissement est administré par un conseil d'administration présidé par le Ministre de l'Industrie, du Commerce, de l'Économie verte et Numérique. Ce conseil détient tous les pouvoirs et attributions pour assurer la bonne gestion de l'ISCAE.\n\nDIRECTION DU GROUPE ISCAE\n\nBIAZ Nada DG du Groupe ISCAE EL BOUAAMRI Nadia Directrice Institut Casablanca EL MALKI Tarik Directeur Institut Rabat",
-    "programs": "LES PROGRAMMES PROPOSÉS PAR LE GROUPE ISCAE\n\nFORMATIONS FONDAMENTALES\n\n•\n\nBachelor in Business Administration (Accessible aux bacheliers)\n\n•\n\nCycle Grande École (Accessible aux étudiants des classes préparatoires ou aux titulaires d'un Bac+2 / Bac+3 en économie ou en gestion)\n\nFORMATIONS APPROFONDIES\n\n•\n\nCycle d'Expertise Comptable\n\n•\n\nCycle Doctoral\n\nFORMATIONS CONTINUES\n\n•\n\nExecutive MBA\n\n•\n\nMasters spécialisés\n\n•\n\nCertificats spécialisés\n\n•\n\nINTEC Formation à distance Pour plus d'informations sur tout les programmes proposés, veuillez consultez le site web www.groupeiscae.ma - Onglet Programmes https : //www.groupeiscae.ma/programmes/\n\nLégende LFG : Licence Fondamentale en Gestion CPGE : Classes Préparatoires aux Grandes Écoles ES : Enseignement Supérieur (Public ou Privé) GE : Grande École\n\nPARCOURS POST-BAC DU GROUPE ISCAE\n\n& PASSERELLES"
+    "summary": "Créé en 1971 sous impulsion royale, le Groupe ISCAE (Institut Supérieur de Commerce et d'Administration des Entreprises) est le premier établissement public d'enseignement supérieur de gestion au Maroc, placé sous la tutelle du Ministère de l'Industrie et du Commerce, avec deux campus à Casablanca et Rabat.",
+    "milestones": [
+      {
+        "year": "1971",
+        "label": "Création de l'ISCAE",
+        "detail": "Premier établissement public marocain dédié au management doté de la personnalité morale et de l'autonomie financière."
+      },
+      {
+        "year": "1990",
+        "label": "Reconnaissance royale",
+        "detail": "Discours du 21 juillet 1990 consacrant l'ISCAE comme institution de référence pour la formation des cadres dirigeants du Royaume."
+      },
+      {
+        "year": "2011–2023",
+        "label": "Groupe ISCAE & Standards internationaux",
+        "detail": "Déploiement des campus Casablanca & Rabat, Programme Grande École (Master), Licence Fondamentale (LFG), Cycle d'Expertise Comptable, Doctorat et 46 partenariats internationaux."
+      }
+    ],
+    "governance": [
+      {
+        "role": "Tutelle & Conseil d'administration",
+        "detail": "Présidé par le Ministre de l'Industrie et du Commerce (orientations stratégiques et gestion institutionnelle)."
+      },
+      {
+        "role": "Direction Générale du Groupe ISCAE",
+        "detail": "Mme Nada BIAZ (Directrice Générale — repère Guide 2023)."
+      },
+      {
+        "role": "ISCAE Casablanca",
+        "detail": "Mme Nadia EL BOUAAMRI (Directrice de l'Institut de Casablanca)."
+      },
+      {
+        "role": "ISCAE Rabat",
+        "detail": "M. Tarik EL MALKI (Directeur de l'Institut de Rabat)."
+      }
+    ],
+    "programGroups": [
+      {
+        "category": "Formations fondamentales",
+        "items": [
+          "Licence Fondamentale en Gestion / Bachelor in Business Administration (accès Post-Bac sur concours).",
+          "Programme Grande École — Master (accès CPGE ECS/ECT/ECE, Bac+2/Bac+3 Économie-Gestion et Passerelles)."
+        ]
+      },
+      {
+        "category": "Formations approfondies & Recherche",
+        "items": [
+          "Cycle d'Expertise Comptable (diplôme national d'Expert-Comptable).",
+          "Cycle Doctoral en Sciences de Gestion."
+        ]
+      },
+      {
+        "category": "Formations continues & Executive",
+        "items": [
+          "Executive MBA, Mastères Spécialisés et certificats exécutifs destinés aux cadres et dirigeants."
+        ]
+      }
+    ]
   },
   "partnersHighlights": [
     "46 écoles partenaires dans 21 pays à travers le monde",
@@ -165,8 +221,37 @@ export const ISCAE_SCHOOL_EXTENDED = {
     }
   ],
   "studentLife": {
-    "clubs": "L'ADEIC (Association Des Étudiants de l'ISCAE Casablanca) est une association constituée de membres qui sont prêts à se mobiliser pour garantir aux ISCAEistes une meilleure vie estudiantine digne de la meilleure école de commerce au Maroc. Ces membres sont élus par leurs camarades et qui les représenteront dans un mandat d'une durée d'un an. L'Association Des Étudiants constitue à la fois un coordinateur entre les différents clubs de l'institut, un organisateur de toutes sortes d'évènements pour animer la vie estudiantine et aussi un interlocuteur des étudiants qui les représente auprès de l'administration ainsi qu'avec les différentes personnes morales.\n\nLA VIE ASSOCIATIVE & ESTUDIANTINE\n\nL'ISCAE ACCESS est un club au service des étudiants de toutes écoles confondues, qui les soutient, les guide et les oriente pour pouvoir accéder à l'ISCAE à travers la célèbre Journée Portes Ouvertes ou encore les vidéos de témoignage sur les réseaux sociaux. Il est donc indispensable d'avoir le sens du partage et de l'entraide comme valeurs maîtresses au sein du club, qui ne cesse de grandir et de croitre en notoriété. L'AGIR (Association des Gestionnaires Iscaeistes Réunis), première Junior-Entreprise au Maroc accompagne, depuis sa création en 1994, les grands groupes et entrepreneurs dans leur démarche et le développement de leurs projets. En mettant en exergue les enseignements dispensés au sein du groupe ISCAE, AGIR qui fonctionne comme un cabinet de conseil, offre une large gamme de services, allant des études de marchés à l'élaboration de business plans, du conseil à l'analyse... Le club Rotaract de l'ISCAE Casablanca, est issu d'un réseau mondial de clubs Rotary présents dans 180 pays et comptant 1,19 millions de membres. Les jeunes du Rotaract se réunissent pour échanger leurs idées avec les décideurs locaux, développer leurs compétences professionnelles et mettre en exergue leur leadership afin de monter des actions humanitaires dans une ambiance amicale et avant tout humaine. Nous travaillons main dans la main partout dans le monde et en l'occurrence au Maroc, pour donner de l'espoir aux plus démunis et inspirer la jeunesse partout où elle est. Rotaract Club ISCAE est un club humanitaire et altruiste fondé en 2009 par un groupe d'étudiants accordant le bienfait à celui qui y a droit.\n\nENtrepreneurship – la capacité à identifier des opportunités et notre talent à les transformer en projets créateurs de valeur ; ACTion - la volonté de passer à l'action, de mettre en place des projets concrets sur le terrain ; US – une communauté de professionnels et d'enseignants qui soutiennent une nouvelle génération de leaders. Enactus ISCAE CASABLANCA a pour mission de développer la responsabilité et les compétences entrepreneuriales des étudiants et de les accompagner dans la mise en œuvre de projets visant à améliorer la qualité de vie des communautés dans le besoin. Notre idée de l'action citoyenne : « Donne un poisson à un homme, il mangera un jour ; apprends-lui à pêcher, il mangera chaque jour »\n\n« ONE TEAM, ONE LEGACY, ENABLING THE PROGRESS ! »\n\nL'Association des Iscaeistes pour la Promotion de l'Échange Culturel (AIPEC) est une association qui s'est imposée comme un label de qualité dans l'organisation d'évènements d'ampleur à l'ISCAE, et ce depuis 1971, à l'instar de son évènement phare : les Olympiades. Les Olympiades est une confrontation entre 20 écoles, plus de 16 disciplines ; tout cela dans une ambiance de festivité où règnent fairplay et esprit de compétitivité. Deux journées de compétition riches en rencontres, où chacune est clôturée en beauté par l'organisation d'une soirée, sous forme de spectacles animés par le talent ISCAEiste, mais aussi par la présence annuelle de stars très connus dans le milieu musical. Une belle manifestation sportive qui permet à tout un chacun, de vivre une expérience unique et mémorable. Le club Great Debaters ISCAE Casablanca est la quintessence même du débat à l'ISCAE, ayant formé de grands débatteurs et remporté plusieurs compétitions de débat, ce club est la racine inextricable du manager dans son image la plus parfaite. Un club qui ne fait que renforcer le label ISCAEiste : la verve éloquente. Chaque année, Great Debaters orchestre la plus grande compétition nationale de débat ORATIO, regroupant plus de 20 écoles, deux autres événements viennent s'ajouter à cette ampleur incommensurable : Noctis rhetoricae et Oracle. Notre devise est « Leading debaters to another outsanding level of debate ». Fort d'une diversité multiculturelle, l'ISCLUB a pour mission de promouvoir la diversité et valoriser la singularité au sein du groupe ISCAE. Ses évènements phares tels que le Festival Culturel, la Soirée Halloween…déploient les couleurs sur le campus et constituent la vitrine de la stratégie d'Internationalisation de notre prestigieuse école.\n\nLe Bureau Des Arts de l'ISCAE est dédié à tous les amateurs d'art, afin de faire surgir l'artiste qui sommeille en eux : Chant, théâtre, danse, slam, cinéma… préparez vos oreilles, yeux et tous vos sens lorsque vous venez aux soirées BDA ! ISCAE For Climate est un club d'action climatique qui existe à l'ISCAE depuis 2015. Notre club oeuvre dans l'action contre les défis liés aux changements climatiques auxquels fait face notre planète. Notre mission est de sensibiliser les étudiants aux thématiques liées à la protection environnementale ainsi que de réduire l'impact écologique de notre institut. L'ensemble de nos actions porte sur de nombreuses initiatives visant la réduction de l'empreinte environnementale de l'établissement. Nous travaillons en étroite collaboration avec l'administration et les associations étudiantes afin d'encourager l'adoption de pratiques plus durables et respectueuses de l'environnement. Parce que nous sommes la nature qui se défend ! Le Club Genie ISCAE est un club qui a pour vocation principale la promotion et la sensibilisation des étudiants aux valeurs entrepreneuriales et à l'innovation à travers des activités variées (réseautage, conférences...) et riches en apprentissage. The English Club est le club où vous parlez, écoutez, écrivez et lisez l'anglais, la langue d'aujourd'hui et de demain. Apprendre une langue, ça ne se fait pas en une journée, c'est pourquoi The English Club organise des évènements périodiques tels que le Book club, les soirées ciné et bien d'autres choses, toutes en anglais, que nous vous invitons à venir découvrir. Ne soyez surtout pas intimidés par le «tout en anglais», The English Club est un espace où nous apprenons tout en pratiquant, où le respect, l'utilité et le FUN se regroupent sous le même toit, pour vous offrir une expérience conviviale et chaleureuse. AVI, le club Audio-Visuel de l'ISCAE, un berceau qui a vu le jour en 2013 et qui assure encore sa quête jusqu'à aujourd'hui. L'objectif suprême de l'AVI n'est d'autre que la couverture des événements à l'ISCAE. Outre la photographie, l'AVI mène plusieurs projets tels que le Yearbook, les Teasers des événements et les produits AVI (Pins et Stickers).\n\nUn club fondé par des Marketeurs pour les Marketeurs afin de les aider à créer un réseau mais aussi à découvrir davantage les métiers du marketing et les débouchés de carrières probables, à travers, des conférences et des séances de réseautage. UBL - Ultras Blue Leaders, le groupe Ultras de l'ISCAE est là pour insuffler l'esprit scawi aux étudiants. Notre rôle est de soutenir activement nos équipes dans tous les événements sportifs et porter haut le logo de notre institut. Alors préparez vos tambours et arborez nos drapeaux. L'ISCAE Finance club est le club qui permet l'épanouissement, à la fois personnel et éducatif des ISCAEistes passionnés par la finance. Sa mission principale est d'accompagner tous les étudiants ayant cette volonté de poursuivre une carrière en finance, à travers des formations, des événements, des activités et des recherches régulières, et leur permettre ainsi, d'avoir une première approche plus pratique du domaine. Conscient du rôle de la santé mentale dans la vie des étudiants, Happynest est un club qui encourage le bien-être des étudiants au sein de l'ISCAE. Il a pour mission de les divertir, les faire déstresser et surtout leur créer un espace où ils seront plus productifs notamment, par le biais des activités de détente comme, les Happy workshops, Yoga, journée de méditation, spécial Saint Valentin, Happy ftour... Vous l'avez compris avec Happynest, vous ne pourrez être que être de joyeux oisillons ! La chorale ISCAE est un club artistique dont l'activité principale est le chant en groupe. Fondée en 2016 par Mr Adnane Matrone, chef d'orchestre et musicien, la chorale de l'ISCAE perpétue sa tradition en entraînant les voix des choristes à chanter en toute justesse et harmonie. Il en résulte une œuvre pleine d'ardeur et de passion qui est présentée au public le jour de l'événement phare du club, le festival des voix universitaires, organisé chaque année par le club. Jeunes Leaders Marocains est un club humanitaire qui organise des actions caritatives essentiellement sur le long terme. À titre d'exemple, nous pouvons citer la rénovation d'une aire de gens pour les enfants ou encore les formations de cuisine dispensées à des personnes en recherche d'emploi. Sans oublier de citer, d'autres actions courtermistes telle l'action phare : ramaDON, restent au rendez-vous !\n\nISCAE Micro conseil est une association de l'Institut Supérieur de Commerce et d'Administration des Entreprises fondée dont la mission est d'aider les coopératives à résoudre des problèmes relatifs à leur activité en leur offrant des services de conseil gratuits. L'association cherche à apporter plus de structure à ces petites organisations et leur permettant ainsi de gagner leur vie. Le lions club ISCAE Rabat fait partie du Lions club international, la plus grande association philanthropique au monde. Le club a fait preuve depuis sa création à Rabat en 2017 de dynamisme et de serviabilité en organisant des dizaines d'actions : Dépistage de diabète, réaménagement d'écoles, voyage humanitaires, green walk ... « We serve »  est sa devise. TIZI Rabat est l'antenne de Tariq Ibnou Ziyad Initiative Maroc (TIZI Maroc) à l'ISCAE Rabat. Toute consciente du pouvoir des jeunes marocains d'aujourd'hui, de leurs capacités et leur ambition ferme qui sont le principal carburant de la mise en œuvre du changement, TIZI a comme but tout d'abord d'agir sur la conscientisation des jeunes sur l'actualité politique en vue de les initier à la politique nationale et internationale. Dans ce cadre, le club organise de nombreuses conférences publiques et internes, cafés culturels, BOOKCLUBS avec la présence de personnalités remarquables, en incluant les problématiques sociales d'actualité. JCIR (Junior Consulting ISCAE Rabat) est la Junior-Entreprise de l'ISCAE Rabat. Elle fonctionne comme un cabinet de conseil professionnel, constitué de Junior–Entrepreneurs, qui accompagne les startups et même les sociétés, vous en tirez un double-profit. Vous mettez en pratique ce que vous appris théoriquement, et vous développez vos compétences et connaissances grâce aux formations et conférences organisées par la JCIR. ISCAEistes sans frontières Rabat est une association à vocation humanitaire. Elle mène plusieurs actions tout au long de l'année à l'instar de l'organisation de dons de sang, visite d'orphelinats et autres…",
-    "residence": "RESIDENCE UNIVERSITAIRE\n\nISCAE CASABLANCA\n\nLe Groupe ISCAE se distingue par son campus historique de 4,5 hectares situé dans la capitale économique. Les étudiants bénéficient donc de services d'hébergement. Les six bâtiments du campus de l'ISCAE Casablanca sont constitués de chambres doubles comportant un nombre approximatif de 400 lits. En plus du service d'hébergement, les étudiants tirent avantage du service de restauration, d'une infirmerie, d'une médiathèque et d'un centre de documentation contenant plus de 10 000 ouvrages. Les apports du Groupe ISCAE aux étudiants ne se limitent pas seulement au plan académique ; les étudiants profitent d'un parcours culturel et sportif particulièrement riche, et ce, en profitant d'une piscine semi-olympique, une salle omnisports et des terrains sportifs qui leur permettent de pratiquer divers sports comme le tennis, le volleyball, le basketball et le football."
+    "clubs": [
+      {
+        "name": "ADEIC",
+        "tag": "Bureau des étudiants",
+        "detail": "Association Des Étudiants de l'ISCAE Casablanca : représentation étudiante, intégration, événements majeurs et dynamisation du campus."
+      },
+      {
+        "name": "Enactus ISCAE",
+        "tag": "Entrepreneuriat social",
+        "detail": "Entrepreneuriat, action terrain et accompagnement de projets à fort impact social avec enseignants et professionnels."
+      },
+      {
+        "name": "BDA — Bureau Des Arts",
+        "tag": "Culture & Arts",
+        "detail": "Chant, théâtre, danse, slam, cinéma et soirées artistiques sur le campus."
+      },
+      {
+        "name": "ISCAE For Climate",
+        "tag": "Développement durable",
+        "detail": "Sensibilisation environnementale, actions climatiques et initiatives RSE étudiantes."
+      },
+      {
+        "name": "Clubs Métiers & Sport",
+        "tag": "Réseau & Carrière",
+        "detail": "Clubs Marketing, Finance, conférences métiers, séances de réseautage et UBL (Ultras Blue Leaders) pour les compétitions inter-écoles (Olympiades)."
+      }
+    ],
+    "residence": {
+      "title": "Résidence universitaire — Campus ISCAE Casablanca",
+      "detail": "Le campus historique d'ISCAE Casablanca (route de Nouasseur) propose une résidence universitaire sur site favorisant l'intégration, la vie associative et le travail en équipe durant les trois années du Programme Grande École."
+    }
   },
   "pgeCurriculum": [
     {
@@ -424,7 +509,21 @@ export const ISCAE_SCHOOL_EXTENDED = {
       ]
     }
   ],
-  "oralDetailed": "Les objectifs de l'entretien oral Cette épreuve a pour objectifs de :\n\n•\n\nMaîtriser le processus d'accès au Programme Grande École ;\n\n•\n\nÉvaluer la capacité des candidats tant sur le plan de la personnalité, de la motivation que sur le plan des capacités à communiquer dans les langues de formation et à s'impliquer dans une formation basée sur une forte autonomie, une pédagogie active orientée vers la résolution de problèmes, le travail en équipe à forte intensité, la capacité d'innovation et d'implication ;\n\n•\n\nHarmoniser les niveaux d'appréciation des membres du jury ;\n\n•\n\nEnrayer les erreurs d'orientation des candidats ; Les principes d'évaluation L'entretien oral requiert des candidats qu'ils apportent la preuve qu'ils possèdent les principales qualités exigées pour réussir le parcours Grande École, ainsi que l'exercice des fonctions de responsabilité :\n\n•\n\nMaîtrise de l'expression et du raisonnement ;\n\n•\n\nAptitude au travail dans un environnement interculturel ;\n\n•\n\nAptitude à prendre en charge sa formation par une autonomie et une implication personnelle, sociale et intellectuelle. L'épreuve orale évalue également :\n\n•\n\nLe niveau de connaissance et de pratique des langues d'enseignement à l'ISCAE : Français et Anglais\n\n•\n\nLa motivation, l'orientation et le choix d'étude ;\n\n•\n\nLa prise de conscience de l'environnement et de son impact L'évaluation doit avant tout mettre en lumière des qualités du candidat qu'un examen écrit ne permet pas d'appréhender et sélectionner les meilleurs profils pouvant correspondre à la stratégie pédagogique de l'ISCAE et le niveau d'excellence recherché à travers ses enseignements. Des profils démontrant en outre, le respect des valeurs d'engagement et d'ouverture. Organisation des épreuves d'admission et composition du jury Le jury de l'épreuve orale est présidé par un Professeur Chercheur, il comporte également un membre du jury anglophone et un membre issu du réseau Alumni, ayant une expérience professionnelle conséquente. L'affectation se fait par tirage au sort en présence de l'ensemble des jurys et chaque candidat est reçu pendant une durée de 20min en moyenne.\n\nL'EPREUVE ORALE",
+  "oralStructured": {
+    "intro": "L'entretien oral bilingue (français et anglais, 20 minutes) pèse 50 % de la note finale d'admission. Le jury évalue l'adéquation globale du candidat avec les exigences du Programme Grande École.",
+    "objectives": [
+      "Vérifier la cohérence du projet académique et professionnel avec le Programme Grande École.",
+      "Évaluer la personnalité, la motivation, la maîtrise des langues (français/anglais) et la capacité à s'impliquer dans une pédagogie active.",
+      "Mesurer l'autonomie, l'aptitude au travail en équipe sous forte intensité et la capacité d'innovation.",
+      "Prévenir les erreurs d'orientation et harmoniser l'appréciation des membres du jury."
+    ],
+    "criteria": [
+      "Maîtrise de l'expression orale, clarté du raisonnement et esprit de synthèse.",
+      "Culture générale, ouverture sur l'actualité économique marocaine et internationale.",
+      "Maturité, capacité d'argumentation nuancée et écoute active face aux questions du jury.",
+      "Engagement parascolaire, associatif ou personnel témoignant du potentiel de leadership."
+    ]
+  },
   "testimonials": [
     {
       "id": "t-1067",
