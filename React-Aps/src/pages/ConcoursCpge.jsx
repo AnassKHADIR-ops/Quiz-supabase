@@ -79,6 +79,8 @@ export default function ConcoursCpge() {
       url,
       title: `${type} · ${title}`,
       docType: isEnonce ? "sujet" : "corr",
+      allowDownload: false,
+      strictViewOnly: true,
     });
   };
 
@@ -486,6 +488,7 @@ export default function ConcoursCpge() {
           url={pdfModalData.url}
           docType={pdfModalData.docType}
           allowDownload={pdfModalData.allowDownload}
+          strictViewOnly={pdfModalData.strictViewOnly}
           onClose={() => setPdfModalData(null)}
         />
       )}

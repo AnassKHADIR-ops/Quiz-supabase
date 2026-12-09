@@ -30,9 +30,9 @@ const VIEW_ONLY_DRIVE_IDS = new Set(["1PNCUTDR-ALkAKzt6Wn3SBYzzDpk21vmD"]);
  * - Professeur / Admin (`isStaff`) : accès complet (téléchargement + ouverture externe) sur tout
  *
  * Accepte :
- * - { title, url, allowDownload, docType, onClose }
- * - { doc, allowDownload, docType, onClose }
- * - { title, url, docs: [{ label, type, url, allowDownload }], initialIndex, allowDownload, docType, onClose }
+ * - { title, url, allowDownload, strictViewOnly, docType, onClose }
+ * - { doc, allowDownload, strictViewOnly, docType, onClose }
+ * - { title, url, docs: [{ label, type, url, allowDownload, strictViewOnly }], initialIndex, allowDownload, strictViewOnly, docType, onClose }
  */
 export function PdfPreviewModal({
   title,
@@ -41,6 +41,7 @@ export function PdfPreviewModal({
   docs,
   initialIndex = 0,
   allowDownload,
+  strictViewOnly = false,
   docType,
   onClose,
 }) {
@@ -85,15 +86,18 @@ export function PdfPreviewModal({
   ).toLowerCase();
 
   const isStrictViewOnly = useMemo(() => {
+    if (strictViewOnly || currentEntry?.strictViewOnly || doc?.strictViewOnly) {
+      return true;
+    }
     for (const id of VIEW_ONLY_DRIVE_IDS) {
       if (rawUrl.includes(id)) return true;
     }
-    if (resolvedType === "livre" && /\bcnaem\b/i.test(displayTitle)) return true;
+    if (/\bcnaem\b/i.test(displayTitle)) return true;
     if (resolvedType === "livre" && (allowDownload === false || currentEntry?.allowDownload === false || doc?.allowDownload === false)) {
       return true;
     }
     return false;
-  }, [rawUrl, resolvedType, displayTitle, allowDownload, currentEntry, doc]);
+  }, [strictViewOnly, rawUrl, resolvedType, displayTitle, allowDownload, currentEntry, doc]);
 
   const isDownloadDisabled =
     isStrictViewOnly ||
