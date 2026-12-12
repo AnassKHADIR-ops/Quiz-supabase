@@ -304,16 +304,30 @@ export function normalizeEcsCours(coursList, devoirsLibres = [], devoirsSurveill
 }
 
 /**
+ * Converts a bare Google Drive file id into a viewable URL (URLs are kept as-is).
+ */
+function toDriveLink(ref) {
+  if (typeof ref !== "string") return "";
+  const s = ref.trim();
+  if (!s) return "";
+  if (/^https?:\/\//i.test(s)) return s;
+  return `https://drive.google.com/file/d/${s}/view`;
+}
+
+/**
  * Normalizes LIVRES array.
+ * Accepts objects ({titre, auteur, lien, cover}) and the tuple form
+ * used by WordPress pages: [titre, auteur, driveIdOrUrl].
  */
 export function normalizeLivresArray(livresList) {
   if (!Array.isArray(livresList)) return [];
   return livresList
+    .map((l) => (Array.isArray(l) ? { titre: l[0], auteur: l[1], lien: l[2] } : l))
     .filter((l) => l && typeof l === "object")
     .map((l) => ({
       titre: l.titre || "Ouvrage de référence",
       auteur: l.auteur || "",
-      lien: l.lien || "",
+      lien: toDriveLink(l.lien),
       cover: l.cover || l.couverture || null,
     }));
 }
