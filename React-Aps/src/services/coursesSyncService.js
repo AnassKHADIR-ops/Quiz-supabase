@@ -78,6 +78,53 @@ export function sanitizeCurriculum(raw) {
   };
 }
 
+const SHORT_CHAPTER_KEYS = ["t", "c", "d", "crs", "fch", "td", "vid"];
+const toDriveUrl = (id) => {
+  const s = typeof id === "string" ? id.trim() : "";
+  if (!s) return "";
+  return /^[A-Za-z0-9_-]{20,}$/.test(s) ? `https://drive.google.com/file/d/${s}/view?usp=sharing` : s;
+};
+const toYoutubeUrl = (id) => {
+  const s = typeof id === "string" ? id.trim() : "";
+  if (!s) return "";
+  return /^[A-Za-z0-9_-]{11}$/.test(s) ? `https://www.youtube.com/watch?v=${s}` : s;
+};
+const toCorrList = (corr) => {
+  if (typeof corr === "string" && corr.trim()) return [{ label: "Correction", url: toDriveUrl(corr) }];
+  if (Array.isArray(corr)) {
+    return corr.filter(Array.isArray).map(([label, id]) => ({ label: label || "Correction", url: toDriveUrl(id) }));
+  }
+  return [];
+};
+
+/**
+ * Converts a chapter written in the compact widget format (MPSI: t/c/d, crs/fch/td/vid as positional arrays
+ * with bare Drive / YouTube IDs) into the long format used by normalizeChArray. Other chapters are returned as-is.
+ * PCSI uses `seances` instead of `cours`: mapped to `cours`.
+ */
+export function expandWidgetChapter(ch) {
+  if (!ch || typeof ch !== "object") return ch;
+  const out = { ...ch };
+  if (!Array.isArray(out.cours) && Array.isArray(out.seances)) out.cours = out.seances;
+  if (ch.titre !== undefined || !SHORT_CHAPTER_KEYS.some((k) => ch[k] !== undefined)) return out;
+
+  const rows = (arr, toObj) => (Array.isArray(arr) ? arr.filter(Array.isArray).map(toObj) : []);
+  return {
+    titre: ch.t,
+    cat: ch.c,
+    description: ch.d,
+    cours: rows(ch.crs, ([t, sous, id]) => ({ t, sous, u: toDriveUrl(id) })),
+    fiches: rows(ch.fch, ([t, sous, id]) => ({ t, sous, u: toDriveUrl(id) })),
+    tds: rows(ch.td, ([t, sous, exo, corr]) => ({ t, sous, exo: toDriveUrl(exo), corr: toCorrList(corr) })),
+    videos: rows(ch.vid, ([t, sous, yt, pdf]) => ({
+      t,
+      sous,
+      u: toYoutubeUrl(yt),
+      ...(pdf ? { v: toDriveUrl(pdf) } : {}),
+    })),
+  };
+}
+
 /**
  * Normalizes an array of CH items from Elementor (ECT/ECS format) into the format expected by Courses.jsx.
  */
@@ -86,6 +133,7 @@ export function normalizeChArray(chList, branchId) {
 
   return chList
     .filter((ch) => ch && typeof ch === "object")
+    .map(expandWidgetChapter)
     .map((ch, idx) => {
       const num = ch.n || ch.num || idx + 1;
       const cat = String(ch.cat || (Array.isArray(ch.tags) && ch.tags[0]) || "algebre").toLowerCase();
@@ -103,11 +151,21 @@ export function normalizeChArray(chList, branchId) {
       const cleanFiches = Array.isArray(ch.fiches)
         ? ch.fiches.filter((x) => x != null && (typeof x === "object" || typeof x === "string"))
         : [];
-      const rawTds = Array.isArray(ch.tds) ? ch.tds : Array.isArray(ch.exercices) ? ch.exercices : [];
+      // Devoirs (DS/DL) are listed alongside the TDs; concours extracts are shown as videos (YouTube + PDF).
+      const rawTds = [
+        ...(Array.isArray(ch.tds) ? ch.tds : Array.isArray(ch.exercices) ? ch.exercices : []),
+        ...(Array.isArray(ch.devoirs) ? ch.devoirs : []),
+      ];
       const cleanTds = rawTds.filter((x) => x && typeof x === "object");
-      const cleanVideos = Array.isArray(ch.videos)
-        ? ch.videos.filter((x) => x != null && (typeof x === "object" || typeof x === "string"))
+      const concoursVideos = Array.isArray(ch.concours)
+        ? ch.concours.filter((x) => x && typeof x === "object").map((c) => ({ t: c.t, sous: c.sous, y: c.v, v: c.u }))
         : [];
+      const cleanVideos = [
+        ...(Array.isArray(ch.videos)
+          ? ch.videos.filter((x) => x != null && (typeof x === "object" || typeof x === "string"))
+          : []),
+        ...concoursVideos,
+      ];
 
       if (cleanTds.length > 0) {
         const premierTd = cleanTds[0];
@@ -208,6 +266,44 @@ export function normalizeDataChapitres(chapitresList, branchId) {
 }
 
 /**
+ * Normalizes the ECS1 page format (JS arrays COURS / DEVOIRS_LIBRES / DEVOIRS_SURVEILLES)
+ * into CH-format chapters: each module is a chapter, devoirs become two extra chapters.
+ */
+export function normalizeEcsCours(coursList, devoirsLibres = [], devoirsSurveilles = []) {
+  const lien = (x) => (x && typeof x === "object" && x.lien ? x.lien : "");
+  const corrections = (x) => (x?.corrige?.lien ? [{ label: x.corrige.titre || "Corrigé", url: x.corrige.lien }] : []);
+  const devoirTd = (d) => ({
+    t: d.titre || `Devoir ${d.numero || ""}`.trim(),
+    sous: d.sousTitre || d.notions || "",
+    exo: lien(d.enonce),
+    corr: corrections(d),
+  });
+
+  const modules = (Array.isArray(coursList) ? coursList : [])
+    .filter((m) => m && typeof m === "object")
+    .map((m, idx) => ({
+      id: m.id || `ecs1-${idx + 1}`,
+      n: m.n ?? idx,
+      titre: m.titre,
+      cat: m.cat === "analyse_proba" ? "analyse" : m.cat,
+      desc: m.desc || "",
+      cours: m.cours?.lien ? [{ t: m.cours.titre || "Cours", sous: m.cours.fichier || "", u: m.cours.lien }] : [],
+      tds: (Array.isArray(m.tds) ? m.tds : [])
+        .filter((td) => td && typeof td === "object")
+        .map((td) => ({ t: td.nom || "Exercices", sous: td.enonce?.titre || "", exo: lien(td.enonce), corr: corrections(td) })),
+    }));
+
+  const devoirs = [
+    { id: "ecs1-devoirs-libres", n: "DL", titre: "Devoirs libres", cat: "devoirs", items: devoirsLibres },
+    { id: "ecs1-devoirs-surveilles", n: "DS", titre: "Devoirs surveillés", cat: "devoirs", items: devoirsSurveilles },
+  ]
+    .filter((d) => Array.isArray(d.items) && d.items.length > 0)
+    .map((d) => ({ id: d.id, n: d.n, titre: d.titre, cat: d.cat, desc: "", cours: [], tds: d.items.filter((x) => x && typeof x === "object").map(devoirTd) }));
+
+  return [...modules, ...devoirs];
+}
+
+/**
  * Normalizes LIVRES array.
  */
 export function normalizeLivresArray(livresList) {
@@ -218,7 +314,7 @@ export function normalizeLivresArray(livresList) {
       titre: l.titre || "Ouvrage de référence",
       auteur: l.auteur || "",
       lien: l.lien || "",
-      cover: l.cover || null,
+      cover: l.cover || l.couverture || null,
     }));
 }
 
@@ -304,6 +400,7 @@ export function parseWordPressCurriculum(pages) {
     // 1. Try extracting `CH` (ECT/ECS format)
     const rawCH = extractJsVariable(content, "CH");
     const rawLIVRES = extractJsVariable(content, "LIVRES");
+    const rawCOURS = extractJsVariable(content, "COURS");
 
     // 2. Try extracting `DATA` (Informatique format)
     const rawDATA = extractJsVariable(content, "DATA");
@@ -313,6 +410,13 @@ export function parseWordPressCurriculum(pages) {
 
     if (rawCH && Array.isArray(rawCH) && rawCH.length > 0) {
       normalizedChapitres = normalizeChArray(rawCH, branchId);
+      if (rawLIVRES && Array.isArray(rawLIVRES)) {
+        normalizedLivres = normalizeLivresArray(rawLIVRES);
+      }
+    } else if (rawCOURS && Array.isArray(rawCOURS) && rawCOURS.length > 0) {
+      const devoirsLibres = extractJsVariable(content, "DEVOIRS_LIBRES");
+      const devoirsSurveilles = extractJsVariable(content, "DEVOIRS_SURVEILLES");
+      normalizedChapitres = normalizeChArray(normalizeEcsCours(rawCOURS, devoirsLibres, devoirsSurveilles), branchId);
       if (rawLIVRES && Array.isArray(rawLIVRES)) {
         normalizedLivres = normalizeLivresArray(rawLIVRES);
       }

@@ -12,6 +12,7 @@ export const CAT_LABELS = {
   proba: "Probabilités",
   statistiques: "Statistiques",
   informatique: "Informatique",
+  devoirs: "Devoirs",
 };
 
 export function normalizeCategoryKey(cat) {
