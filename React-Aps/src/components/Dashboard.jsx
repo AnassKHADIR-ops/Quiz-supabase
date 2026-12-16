@@ -25,6 +25,8 @@ import {
 } from "./Icon.jsx";
 import UserAccessManager from "./UserAccessManager.jsx";
 import AdminEmailModal from "./AdminEmailModal.jsx";
+import ProfessorAiInboxPanel from "./ai/ProfessorAiInboxPanel.jsx";
+import { fetchTeacherInbox } from "../services/aiTutorService.js";
 import { openGmailDirectly, EMAIL_TEMPLATES } from "../utils/emailTemplates.js";
 
 function AnimatedStat({ label, value, sub, colorClass, suffix = "" }) {
@@ -718,6 +720,7 @@ function Dashboard() {
   const [error,              setError]              = useState("");
   const [activeTab,          setActiveTab]          = useState("utilisateurs");
   const [pendingCount,       setPendingCount]       = useState(0);
+  const [inboxNewCount,      setInboxNewCount]      = useState(0);
   const [printModalOpen,     setPrintModalOpen]     = useState(false);
   const [emailModalStudent,  setEmailModalStudent]  = useState(null);
 
@@ -740,6 +743,14 @@ function Dashboard() {
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoadingExams(false));
+
+    fetchTeacherInbox()
+      .then((res) => {
+        if (!res.missingTable) {
+          setInboxNewCount(res.items.filter((i) => i.status === "new").length);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const loadExamData = (examId) => {
@@ -885,10 +896,11 @@ function Dashboard() {
 
       {error && <p className="error-msg"><AlertTriangle size={15} /> {error}</p>}
 
-      {/* Tabs : Utilisateurs / Classement / Liste / Analyse */}
+      {/* Tabs : Utilisateurs / Messages IA / Classement / Liste / Analyse */}
       <div style={{ display: "flex", gap: 8, marginBottom: 24, flexWrap: "wrap" }}>
         {[
-          { key: "utilisateurs", Icon: Users, label: "Accès & Inscriptions", badge: pendingCount },
+          { key: "utilisateurs", Icon: Users, label: "Accès & Inscriptions", badge: pendingCount, badgeSuffix: "en attente" },
+          { key: "inbox",        Icon: Inbox, label: "Messages IA & Élèves", badge: inboxNewCount, badgeSuffix: "nouveau(x)" },
           { key: "liste",        Icon: ClipboardList, label: "Gestion des soumissions" },
           { key: "classement",   Icon: Trophy, label: "Classement par examen" },
           { key: "analyse",      Icon: Sparkles, label: "Structure des questions" },
@@ -912,7 +924,7 @@ function Dashboard() {
                   fontWeight: 800,
                 }}
               >
-                {tab.badge} en attente
+                {tab.badge} {tab.badgeSuffix || ""}
               </span>
             )}
           </button>
@@ -931,6 +943,8 @@ function Dashboard() {
           </div>
           <UserAccessManager onPendingCountChange={setPendingCount} />
         </div>
+      ) : activeTab === "inbox" ? (
+        <ProfessorAiInboxPanel onNewCountChange={setInboxNewCount} onToast={showToast} />
       ) : (
         <>
           {/* Sélecteur d'examen & Action Imprimer */}

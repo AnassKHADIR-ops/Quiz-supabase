@@ -6,6 +6,7 @@ import Navbar from "./components/Navbar.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import ErrorBoundary, { triggerSafeChunkReload } from "./components/ErrorBoundary.jsx";
 import Home from "./pages/Home.jsx";
+import AiTutorLauncher from "./components/ai/AiTutorLauncher.jsx";
 
 function lazyWithRetry(importer) {
   return lazy(() =>
@@ -132,6 +133,7 @@ function App() {
           </Routes>
         </Suspense>
       </ErrorBoundary>
+      <AiTutorLauncher />
     </ErrorBoundary>
   );
 }

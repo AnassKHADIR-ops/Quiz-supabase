@@ -1,20 +1,67 @@
-import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
+import { defineConfig, loadEnv } from "vite";
+import react from "@vitejs/plugin-react";
 
-export default defineConfig({
-  plugins: [react()],
-  build: {
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          if (id.includes('node_modules')) {
-            if (id.includes('katex')) return 'katex';
-            if (id.includes('@supabase')) return 'supabase';
-            if (id.includes('recharts') || id.includes('d3-')) return 'vendor-charts';
-            if (id.includes('react') || id.includes('react-dom') || id.includes('react-router')) return 'vendor-react';
-          }
+/**
+ * Plugin Vite dev : monte localement la route serverless Vercel `/api/ai/chat`
+ * afin que `npm run dev` fonctionne de bout en bout sans `vercel dev`.
+ */
+function localVercelApiPlugin() {
+  return {
+    name: "local-vercel-ai-api",
+    configureServer(server) {
+      server.middlewares.use("/api/ai/chat", async (req, res) => {
+        try {
+          const mod = await import("./api/ai/chat.js");
+          await mod.default(req, res);
+        } catch (err) {
+          console.error("[vite-dev /api/ai/chat] error:", err);
+          res.statusCode = 500;
+          res.setHeader("Content-Type", "application/json; charset=utf-8");
+          res.end(JSON.stringify({ ok: false, error: "Erreur locale /api/ai/chat" }));
+        }
+      });
+    },
+  };
+}
+
+export default defineConfig(({ mode }) => {
+  // Charger les clés IA serveur depuis .env.local dans process.env (dev uniquement, jamais exposées au bundle client)
+  const serverEnv = loadEnv(mode, process.cwd(), "");
+  for (const key of [
+    "GEMINI_API_KEY",
+    "GOOGLE_API_KEY",
+    "GROQ_API_KEY",
+    "OPENROUTER_API_KEY",
+    "AI_STUDENT_DAILY_LIMIT",
+    "VITE_SUPABASE_URL",
+    "VITE_SUPABASE_ANON_KEY",
+  ]) {
+    if (serverEnv[key] && !process.env[key]) {
+      process.env[key] = serverEnv[key];
+    }
+  }
+
+  return {
+    plugins: [react(), localVercelApiPlugin()],
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes("node_modules")) {
+              if (id.includes("katex")) return "katex";
+              if (id.includes("@supabase")) return "supabase";
+              if (id.includes("recharts") || id.includes("d3-")) return "vendor-charts";
+              if (
+                id.includes("react") ||
+                id.includes("react-dom") ||
+                id.includes("react-router")
+              ) {
+                return "vendor-react";
+              }
+            }
+          },
         },
       },
     },
-  },
+  };
 });
