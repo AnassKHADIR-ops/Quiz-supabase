@@ -16,7 +16,7 @@ import {
   ClipboardList,
   FileText,
   GraduationCap,
-  Sparkles,
+  TrendingUp,
   Video,
   X,
   PlayCircle,
@@ -36,7 +36,7 @@ const tabs = [
   { id: "qcms", label: "QCM", Icon: ClipboardList },
   { id: "programmes", label: "Programmes", Icon: FileText },
   { id: "courses", label: "Cours CPGE", Icon: BookOpen },
-  { id: "passerelle", label: "Passerelle Sup➔Spé", Icon: Sparkles },
+  { id: "passerelle", label: "Passerelle Sup➔Spé", Icon: TrendingUp },
 ];
 
 const typeOptions = [

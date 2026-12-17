@@ -22,7 +22,6 @@ import {
   Zap,
   Flag,
   Star,
-  Sparkles,
   Trophy,
   FileText,
   Printer,

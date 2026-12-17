@@ -10,6 +10,19 @@ import {
   ChapterProgrammePanel,
 } from "../components/OfficialProgramme.jsx";
 import {
+  ChapterMasteryChip,
+  ChapterTrackerPanel,
+} from "../components/ChapterTrackerPanel.jsx";
+import {
+  buildCheckableProgrammeItems,
+  createEmptyChapterProgress,
+  fetchBranchProgress,
+  getChapterProgressKey,
+  getMasteryMeta,
+  loadLocalBranchProgress,
+  upsertChapterProgress,
+} from "../services/studentProgressService.js";
+import {
   BookshelfSection,
   ChapterTabs,
   CoursePdfLine,
@@ -45,7 +58,7 @@ import {
 } from "../utils/programmeMatcher.js";
 
 function Courses() {
-  const { isAdmin, isApproved } = useAuth();
+  const { user, isAdmin, isApproved } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Synchronisation WordPress en direct (polling actif uniquement pour l'administrateur)
@@ -80,6 +93,8 @@ function Courses() {
   const [pdfModalData, setPdfModalData] = useState(null);
   const [authGateData, setAuthGateData] = useState(null);
   const [programmeDialogOpen, setProgrammeDialogOpen] = useState(false);
+  const [progressMap, setProgressMap] = useState({});
+  const [progressSyncMap, setProgressSyncMap] = useState({});
   const prevUrlMediaRef = useRef({ video: null, pdf: null, corr: null, isApproved: null });
 
   // Deep linking depuis l'URL (?annee=, ?branche=, ?video=, ?corr=, ?pdf=)
@@ -258,6 +273,57 @@ function Courses() {
     () => getBranchProgramme(currentBranch.id),
     [currentBranch.id]
   );
+
+  // Chargement du suivi personnalisé Supabase pour l'étudiant connecté et la filière courante
+  useEffect(() => {
+    if (!user?.id || !currentBranch.id) {
+      setProgressMap({});
+      setProgressSyncMap({});
+      return;
+    }
+    let cancelled = false;
+    const cached = loadLocalBranchProgress(user.id, currentBranch.id);
+    setProgressMap(cached);
+
+    fetchBranchProgress(user.id, currentBranch.id).then((res) => {
+      if (cancelled) return;
+      setProgressMap(res.map || {});
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, currentBranch.id]);
+
+  const handleUpdateChapterProgress = async (chapter, nextRecord) => {
+    if (!user?.id || !currentBranch.id || !chapter) return;
+    const chKey = getChapterProgressKey(currentBranch.id, chapter);
+    setProgressMap((prev) => ({
+      ...prev,
+      [chKey]: nextRecord,
+    }));
+    setProgressSyncMap((prev) => ({
+      ...prev,
+      [chKey]: "saving",
+    }));
+
+    const res = await upsertChapterProgress({
+      userId: user.id,
+      branchId: currentBranch.id,
+      chapterKey: chKey,
+      chapterTitle: chapter.titre || "",
+      record: nextRecord,
+    });
+
+    setProgressMap((prev) => ({
+      ...prev,
+      [chKey]: res.record || nextRecord,
+    }));
+    setProgressSyncMap((prev) => ({
+      ...prev,
+      [chKey]: res.cloudSynced ? "synced" : "local",
+    }));
+  };
 
   // Filtres dynamiques par domaine avec compteurs exacts (zéro doublon)
   const domainFilters = useMemo(() => {
@@ -635,6 +701,20 @@ function Courses() {
                     0
                   )
                 : 0;
+              const chProgressKey = getChapterProgressKey(currentBranch.id, chapter);
+              const chProgress = progressMap[chProgressKey] || createEmptyChapterProgress();
+              const chCheckable = buildCheckableProgrammeItems(chapterProg);
+              const chCheckedValid = chCheckable.filter((it) =>
+                (chProgress.checked_items || []).includes(it.id)
+              ).length;
+              const chMasteryMeta = getMasteryMeta(chProgress.mastery_level);
+              const showSuivi = catKey !== "devoirs" && catKey !== "concours";
+              const suiviBadge =
+                chCheckable.length > 0 && chCheckedValid > 0
+                  ? `${chCheckedValid}/${chCheckable.length}`
+                  : (chProgress.custom_tasks || []).length > 0
+                  ? `${chProgress.custom_tasks.length}`
+                  : null;
 
               return (
                 <div key={chapter.id || idx}>
@@ -668,6 +748,12 @@ function Courses() {
                               <ClipboardList size={11} />
                               <span>Programme officiel</span>
                             </span>
+                          )}
+                          {user && showSuivi && (
+                            <ChapterMasteryChip
+                              progress={chProgress}
+                              totalCheckable={chCheckable.length}
+                            />
                           )}
                           {counts.totalCours > 0 && (
                             <span className={`ak-chip ${counts.coursActive > 0 ? "ok" : ""}`}>
@@ -715,6 +801,7 @@ function Courses() {
 
                           const totalTypes =
                             (progAxesCount > 0 ? 1 : 0) +
+                            (showSuivi ? 1 : 0) +
                             (fiches.length > 0 ? 1 : 0) +
                             (sessionsVideo.length > 0 ? 1 : 0) +
                             (coursDocs.length > 0 ? 1 : 0) +
@@ -733,11 +820,14 @@ function Courses() {
                               <ChapterTabs
                                 counts={{
                                   programme: progAxesCount,
+                                  suivi: showSuivi,
+                                  suiviBadge,
                                   fiches: fiches.length,
                                   videos: sessionsVideo.length,
                                   cours: coursDocs.length,
                                   tds: tds.length,
                                 }}
+                                masteryTone={user ? chMasteryMeta.tone : null}
                                 activeTab={activeTab}
                                 onChange={(tab) =>
                                   setChapterTabMap((prev) => ({
@@ -757,7 +847,21 @@ function Courses() {
                                 />
                               )}
 
-                              {activeTab && activeTab !== "programme" && (
+                              {showSuivi && (
+                                <ChapterTrackerPanel
+                                  open={activeTab === "suivi"}
+                                  chapter={chapter}
+                                  chapterProgramme={chapterProg}
+                                  progress={chProgress}
+                                  isLoggedIn={Boolean(user)}
+                                  syncState={progressSyncMap[chProgressKey] || "idle"}
+                                  onUpdateProgress={(nextRec) =>
+                                    handleUpdateChapterProgress(chapter, nextRec)
+                                  }
+                                />
+                              )}
+
+                              {activeTab && activeTab !== "programme" && activeTab !== "suivi" && (
                                 <div className="ak-ch-stack">
                                   {/* 1. Fiches de synthèse (Bandeau horizontal compact) */}
                                   {fiches.length > 0 && activeTab === "fiches" && (

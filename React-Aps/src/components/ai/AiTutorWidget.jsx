@@ -15,14 +15,13 @@ import {
   Plus,
   Printer,
   Send,
-  Sparkles,
   Trash2,
-  UserCheck,
   X,
 } from "lucide-react";
 import "katex/dist/katex.min.css";
 import { useAuth } from "../../context/AuthContext.jsx";
 import MathMarkdown from "./MathMarkdown.jsx";
+import MathAssistantEmblem, { ProfessorAvatar } from "./MathAssistantEmblem.jsx";
 import {
   compressImageFile,
   deleteCloudThread,
@@ -449,10 +448,10 @@ export default function AiTutorWidget({ open, onClose, onUnreadChange }) {
         <header className="ak-ai-header">
           <div className="ak-ai-header-brand">
             <div className="ak-ai-header-icon">
-              <Sparkles size={19} />
+              <MathAssistantEmblem size={24} />
             </div>
             <div style={{ minWidth: 0 }}>
-              <h2 className="ak-ai-header-title">Tuteur IA · Maths CPGE</h2>
+              <h2 className="ak-ai-header-title">Mentor Maths · CPGE</h2>
               <div className="ak-ai-header-sub">
                 {canUseAi && quota
                   ? quota.unlimited
@@ -519,7 +518,8 @@ export default function AiTutorWidget({ open, onClose, onUnreadChange }) {
               className={`ak-ai-tab ${tab === "replies" ? "is-active" : ""}`}
               onClick={() => setTab("replies")}
             >
-              <MessageSquareReply size={14} /> Prof
+              <ProfessorAvatar size={18} style={{ border: "1.5px solid rgba(29, 78, 216, 0.35)" }} />
+              <span>Prof</span>
               {unreadCount > 0 && <span className="ak-ai-tab-pill">{unreadCount}</span>}
             </button>
           </nav>
@@ -543,7 +543,7 @@ export default function AiTutorWidget({ open, onClose, onUnreadChange }) {
               >
                 <Lock size={24} />
               </div>
-              <h3>Tuteur IA réservé aux étudiants inscrits</h3>
+              <h3>Mentor Maths réservé aux étudiants inscrits</h3>
               <p>
                 Connecte-toi avec ton compte validé pour poser tes questions de Maths CPGE / ISCAE,
                 envoyer une photo d&apos;exercice ou solliciter directement le Pr. Anass Khadir.
@@ -570,6 +570,18 @@ export default function AiTutorWidget({ open, onClose, onUnreadChange }) {
                   Créer un compte
                 </button>
               </div>
+              <a
+                href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
+                  "Bonjour Pr. Anass Khadir, je souhaite des informations pour accéder à la plateforme Maths CPGE / ISCAE."
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ak-ai-escalate-btn"
+                style={{ marginTop: 6, textDecoration: "none" }}
+              >
+                <ProfessorAvatar size={24} className="ak-prof-avatar-ring" />
+                <span>Contacter Pr. Anass Khadir</span>
+              </a>
             </div>
           )}
 
@@ -598,19 +610,21 @@ export default function AiTutorWidget({ open, onClose, onUnreadChange }) {
               </h3>
               <p>
                 {isPending
-                  ? `Bonjour ${user.name || ""}, ton inscription est en attente de validation par le Pr. Anass Khadir. Dès validation, tu auras un accès complet au Tuteur IA Maths et aux QCM.`
+                  ? `Bonjour ${user.name || ""}, ton inscription est en attente de validation par le Pr. Anass Khadir. Dès validation, tu auras un accès complet au Mentor Maths et aux QCM.`
                   : "Ton accès à la plateforme privée est actuellement suspendu ou non validé. Contacte le Pr. Anass Khadir pour réactiver ton compte."}
               </p>
               <div className="ak-ai-gate-actions">
                 <a
                   href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
-                    `Bonjour Pr. Anass Khadir, je souhaite activer mon compte (${user.email || user.name}) sur quiz.anasskhadir.com pour accéder au Tuteur IA Maths.`
+                    `Bonjour Pr. Anass Khadir, je souhaite activer mon compte (${user.email || user.name}) sur quiz.anasskhadir.com pour accéder au Mentor Maths.`
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn btn-primary btn-sm"
+                  style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
                 >
-                  Contacter Pr. Anass Khadir (WhatsApp)
+                  <ProfessorAvatar size={22} style={{ border: "1.5px solid rgba(255,255,255,0.65)" }} />
+                  <span>Contacter Pr. Anass Khadir (WhatsApp)</span>
                 </a>
               </div>
             </div>
@@ -642,7 +656,7 @@ export default function AiTutorWidget({ open, onClose, onUnreadChange }) {
               {(!activeThread || activeThread.messages.length === 0) && !showEscalate && (
                 <div className="ak-ai-welcome">
                   <div className="ak-ai-welcome-title">
-                    Bonjour {user.name?.split(" ")[0] || "étudiant"} 👋 Prêt à travailler tes Maths ?
+                    Bonjour {user.name?.split(" ")[0] || "étudiant"}, prêt à travailler tes Maths ?
                   </div>
                   <div className="ak-ai-welcome-sub">
                     Pose une question de cours, envoie la photo d&apos;un exercice (TSI, MPSI/MP,
@@ -725,10 +739,17 @@ export default function AiTutorWidget({ open, onClose, onUnreadChange }) {
               {showEscalate && (
                 <form className="ak-ai-escalate-modal" onSubmit={handleSubmitEscalation}>
                   <div className="ak-ai-list-head">
-                    <strong style={{ fontSize: "0.86rem", display: "inline-flex", alignItems: "center", gap: 6 }}>
-                      <UserCheck size={16} style={{ color: "var(--primary)" }} />
-                      Envoyer au Pr. Anass Khadir
-                    </strong>
+                    <div className="ak-ai-prof-card-head">
+                      <ProfessorAvatar size={38} className="ak-prof-avatar-ring" />
+                      <div>
+                        <strong style={{ fontSize: "0.88rem", display: "block", lineHeight: 1.2 }}>
+                          Contacter Pr. Anass Khadir
+                        </strong>
+                        <span style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
+                          Professeur agrégé de Mathématiques CPGE
+                        </span>
+                      </div>
+                    </div>
                     <button
                       type="button"
                       className="ak-ai-callout-close"
@@ -922,11 +943,12 @@ export default function AiTutorWidget({ open, onClose, onUnreadChange }) {
                   Chargement des échanges avec le professeur...
                 </div>
               ) : inboxItems.length === 0 ? (
-                <div className="ak-ai-gate" style={{ padding: "18px 14px" }}>
-                  <h3>Aucune question envoyée au Prof</h3>
+                <div className="ak-ai-gate" style={{ padding: "20px 16px" }}>
+                  <ProfessorAvatar size={64} className="ak-prof-avatar-ring" />
+                  <h3>Échanges directs avec Pr. Anass Khadir</h3>
                   <p>
-                    Si une étape d&apos;exercice reste floue après l&apos;aide de l&apos;IA, clique sur « Envoyer au Prof »
-                    dans le chat pour solliciter le Pr. Anass Khadir.
+                    Si une étape d&apos;exercice reste floue, clique sur « Contacter le Prof »
+                    dans le chat pour envoyer ta question ou une photo de ton brouillon.
                   </p>
                 </div>
               ) : (
@@ -961,9 +983,12 @@ export default function AiTutorWidget({ open, onClose, onUnreadChange }) {
                       )}
                       {replies.map((rep) => (
                         <div key={rep.id || rep.createdAt} className="ak-ai-prof-reply">
-                          <div style={{ fontWeight: 800, fontSize: "0.74rem", color: "var(--primary)", marginBottom: 4 }}>
-                            {rep.authorName || "Pr. Anass Khadir"} ·{" "}
-                            {rep.createdAt ? new Date(rep.createdAt).toLocaleDateString("fr-FR") : ""}
+                          <div style={{ display: "flex", alignItems: "center", gap: 7, fontWeight: 800, fontSize: "0.74rem", color: "var(--primary)", marginBottom: 6 }}>
+                            <ProfessorAvatar size={22} className="ak-prof-avatar-ring" />
+                            <span>
+                              {rep.authorName || "Pr. Anass Khadir"} ·{" "}
+                              {rep.createdAt ? new Date(rep.createdAt).toLocaleDateString("fr-FR") : ""}
+                            </span>
                           </div>
                           <MathMarkdown content={rep.text} />
                           {rep.imageDataUrl && (
@@ -988,9 +1013,10 @@ export default function AiTutorWidget({ open, onClose, onUnreadChange }) {
         {canUseAi && tab === "chat" && (
           <>
             <div className="ak-ai-escalate-bar">
-              <span>Besoin d&apos;un regard humain ?</span>
+              <span>Besoin du professeur ?</span>
               <button type="button" className="ak-ai-escalate-btn" onClick={openEscalateModal}>
-                <UserCheck size={13} /> Envoyer au Pr. Anass Khadir
+                <ProfessorAvatar size={22} className="ak-prof-avatar-ring" />
+                <span>Contacter Pr. Anass Khadir</span>
               </button>
             </div>
 

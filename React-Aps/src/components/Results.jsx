@@ -13,7 +13,6 @@ import {
   Lightbulb,
   Printer,
   RefreshCw,
-  Sparkles,
   Trash,
   Trophy,
   Video,

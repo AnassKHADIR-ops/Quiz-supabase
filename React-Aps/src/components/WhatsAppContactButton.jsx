@@ -1,4 +1,5 @@
 import React from "react";
+import { ProfessorAvatar } from "./ai/MathAssistantEmblem.jsx";
 
 /**
  * Numéro de contact WhatsApp officiel du professeur
@@ -193,9 +194,16 @@ export default function WhatsAppContactButton({
         e.currentTarget.style.transform = "translateY(0)";
         e.currentTarget.style.boxShadow = variantStyles.boxShadow || "none";
       }}
-      title="Ouvrir WhatsApp pour envoyer un message direct"
+      title="Ouvrir WhatsApp pour contacter le Pr. Anass Khadir"
     >
-      <WhatsAppIcon size={variant === "compact" ? 15 : 19} />
+      <ProfessorAvatar
+        size={variant === "compact" ? 20 : 26}
+        style={{
+          border: variant === "outline" ? "1.5px solid rgba(18, 140, 126, 0.55)" : "2px solid rgba(255, 255, 255, 0.85)",
+          boxShadow: "0 2px 6px rgba(0, 0, 0, 0.16)",
+        }}
+      />
+      <WhatsAppIcon size={variant === "compact" ? 14 : 17} />
       <span>{defaultLabel}</span>
     </a>
   );

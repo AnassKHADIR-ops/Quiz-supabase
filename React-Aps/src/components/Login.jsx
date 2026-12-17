@@ -15,7 +15,6 @@ import {
   Mail,
   Phone,
   ShieldCheck,
-  Sparkles,
   Trophy,
   GraduationCap
 } from "./Icon.jsx";
@@ -264,7 +263,7 @@ function Login() {
               marginBottom: 20,
             }}
           >
-            <Sparkles size={14} style={{ color: "#fbbf24" }} />
+            <GraduationCap size={15} style={{ color: "#fbbf24" }} />
             <span>Portail E-learning Mathematics</span>
           </div>
 

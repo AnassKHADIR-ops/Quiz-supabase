@@ -9,7 +9,6 @@ import {
   FileText,
   GraduationCap,
   Search,
-  Sparkles,
   X,
 } from "./Icon.jsx";
 import { stripAccents } from "../utils/academicUtils.js";
@@ -374,7 +373,7 @@ export function BranchProgrammeDialog({
       <div className="ak-prog-dlg-head">
         <div className="ak-prog-dlg-head-l">
           <span className="ak-prog-dlg-kicker">
-            <Sparkles size={12} aria-hidden="true" />
+            <GraduationCap size={13} aria-hidden="true" />
             <span>Référentiel Officiel CPGE Maroc</span>
           </span>
           <h1 id={titleId} className="ak-prog-dlg-title">

@@ -11,7 +11,7 @@ import {
   Inbox,
   Medal,
   Printer,
-  Sparkles,
+  Layers,
   Trophy,
   Users,
   CheckCircle,
@@ -632,7 +632,7 @@ function QuestionAnalyticsView({ exam }) {
     <div>
       <div style={{ marginBottom: 20 }}>
         <h3 style={{ fontSize: "1.1rem", fontWeight: 700, color: "var(--primary)", display: "flex", alignItems: "center", gap: 8 }}>
-          <Sparkles size={18} /> Structure & Pédagogie des {exam.questions.length} questions
+          <Layers size={18} /> Structure & Pédagogie des {exam.questions.length} questions
         </h3>
         <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: 4 }}>
           Visualisez l'ensemble des questions, les choix de réponse avec la clé de correction, et les solutions détaillées.
@@ -903,7 +903,7 @@ function Dashboard() {
           { key: "inbox",        Icon: Inbox, label: "Messages IA & Élèves", badge: inboxNewCount, badgeSuffix: "nouveau(x)" },
           { key: "liste",        Icon: ClipboardList, label: "Gestion des soumissions" },
           { key: "classement",   Icon: Trophy, label: "Classement par examen" },
-          { key: "analyse",      Icon: Sparkles, label: "Structure des questions" },
+          { key: "analyse",      Icon: Layers, label: "Structure des questions" },
         ].map((tab) => (
           <button
             key={tab.key}
@@ -986,7 +986,7 @@ function Dashboard() {
           <div className="card">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
               <h2 style={{ fontSize: "1.1rem", fontWeight: 700, color: "var(--primary)", display: "flex", alignItems: "center", gap: 8 }}>
-                {activeTab === "classement" ? <Trophy size={18} /> : activeTab === "analyse" ? <Sparkles size={18} /> : <ClipboardList size={18} />}
+                {activeTab === "classement" ? <Trophy size={18} /> : activeTab === "analyse" ? <Layers size={18} /> : <ClipboardList size={18} />}
                 {activeTab === "classement" ? "Classement — " : activeTab === "analyse" ? "Structure des questions — " : "Gestion des soumissions — "}
                 {exams.find((e) => e.id === selectedExamId)?.title || ""}
               </h2>

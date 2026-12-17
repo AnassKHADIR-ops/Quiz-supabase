@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { Sparkles, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { fetchStudentInboxItems } from "../../services/aiTutorService.js";
+import MathAssistantEmblem from "./MathAssistantEmblem.jsx";
 import "./aiTutor.css";
 
 const AiTutorWidget = lazy(() => import("./AiTutorWidget.jsx"));
@@ -76,7 +77,7 @@ export default function AiTutorLauncher() {
             <div className="ak-ai-callout">
               <button type="button" className="ak-ai-callout-btn" onClick={handleOpen}>
                 <span className="ak-ai-callout-eyebrow">
-                  <Sparkles size={12} /> Tuteur IA Maths
+                  <MathAssistantEmblem size={16} tone="adaptive" /> Mentor Maths CPGE
                 </span>
                 <div className="ak-ai-callout-title">Un blocage en Maths CPGE ?</div>
                 <div className="ak-ai-callout-sub">
@@ -97,11 +98,11 @@ export default function AiTutorLauncher() {
           <button
             type="button"
             className="ak-ai-orb"
-            aria-label="Ouvrir le Tuteur IA Maths"
-            title="Tuteur IA · Maths CPGE & ISCAE"
+            aria-label="Ouvrir le Mentor Maths CPGE"
+            title="Mentor Maths · CPGE & ISCAE"
             onClick={handleOpen}
           >
-            <Sparkles size={24} />
+            <MathAssistantEmblem size={32} />
             {unreadCount > 0 ? (
               <span className="ak-ai-orb-badge">{unreadCount}</span>
             ) : (

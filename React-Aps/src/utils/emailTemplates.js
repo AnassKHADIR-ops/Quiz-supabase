@@ -86,7 +86,7 @@ Tél / WhatsApp : ${PROF_INFO.phone}`;
   reactivation: {
     id: "reactivation",
     title: "Proposition de réactivation / renouvellement",
-    getSubject: (name) => `✨ Réactivation de votre compte CPGE Maths — Prof. Anass Khadir`,
+    getSubject: (name) => `Réactivation de votre compte CPGE Maths — Prof. Anass Khadir`,
     getBody: (name) => {
       const salutation = name ? `Bonjour ${name},` : "Bonjour,";
       return `${salutation}

@@ -59,6 +59,7 @@ export {
   ChevronRight,
   Share2,
   Play,
+  Plus,
   Pause,
   Volume2,
   VolumeX,

@@ -14,6 +14,7 @@ import {
   Lock,
   PenLine,
   Play,
+  Target,
   Video,
 } from "./Icon.jsx";
 import {
@@ -656,7 +657,7 @@ export function ExerciseTdLine({
  * Boutons repliables internes à un chapitre (`Programme officiel`, `Fiches`, `Vidéos`, `Cours PDF`, `TD & DL`).
  * Tous repliés au premier moment : l'élève clique sur le bouton correspondant pour ouvrir/replier.
  */
-export function ChapterTabs({ counts, activeTab, onChange }) {
+export function ChapterTabs({ counts, activeTab, onChange, masteryTone = null }) {
   const tabs = [];
   if (counts.programme > 0) {
     tabs.push({
@@ -664,7 +665,17 @@ export function ChapterTabs({ counts, activeTab, onChange }) {
       label: "Programme officiel",
       n: counts.programme,
       Icon: ClipboardList,
-      isProg: true,
+      variant: "is-prog",
+    });
+  }
+  if (counts.suivi) {
+    tabs.push({
+      id: "suivi",
+      label: "Mon suivi",
+      n: counts.suiviBadge || null,
+      Icon: Target,
+      variant: "is-suivi",
+      tone: masteryTone,
     });
   }
   if (counts.fiches > 0) tabs.push({ id: "fiches", label: "Fiches", n: counts.fiches, Icon: Layers });
@@ -680,19 +691,22 @@ export function ChapterTabs({ counts, activeTab, onChange }) {
       role="group"
       aria-label="Sections du chapitre"
     >
-      {tabs.map(({ id, label, n, Icon, isProg }) => {
+      {tabs.map(({ id, label, n, Icon, variant, tone }) => {
         const on = activeTab === id;
         return (
           <button
             key={id}
             type="button"
             aria-expanded={on}
-            className={`ak-ch-tab ${isProg ? "is-prog" : ""} ${on ? "on" : ""}`}
+            className={`ak-ch-tab ${variant || ""} ${on ? "on" : ""}`}
             onClick={() => onChange(on ? null : id)}
           >
             <Icon size={13} />
             <span>{label}</span>
-            <span className="ak-ch-tab-n">{n}</span>
+            {tone && tone !== "neutral" && (
+              <span className={`ak-tab-tone-dot tone-${tone}`} aria-hidden="true" />
+            )}
+            {n != null && <span className="ak-ch-tab-n">{n}</span>}
             <ChevronDown size={13} className="ak-tab-chev" aria-hidden="true" />
           </button>
         );
