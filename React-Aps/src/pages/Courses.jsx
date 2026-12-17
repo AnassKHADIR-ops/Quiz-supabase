@@ -6,6 +6,10 @@ import SecureVideoModal from "../components/SecureVideoModal.jsx";
 import AuthGateModal from "../components/AuthGateModal.jsx";
 import PdfPreviewModal from "../components/PdfPreviewModal.jsx";
 import {
+  BranchProgrammeDialog,
+  ChapterProgrammePanel,
+} from "../components/OfficialProgramme.jsx";
+import {
   BookshelfSection,
   ChapterTabs,
   CoursePdfLine,
@@ -17,6 +21,7 @@ import {
 import {
   BookOpen,
   ChevronDown,
+  ClipboardList,
   Layers,
   Lightbulb,
   PenLine,
@@ -34,6 +39,10 @@ import {
   splitChapterResources,
   stripAccents,
 } from "../utils/academicUtils.js";
+import {
+  getBranchProgramme,
+  getChapterProgramme,
+} from "../utils/programmeMatcher.js";
 
 function Courses() {
   const { isAdmin, isApproved } = useAuth();
@@ -70,6 +79,7 @@ function Courses() {
   const [selectedVideoModal, setSelectedVideoModal] = useState(null);
   const [pdfModalData, setPdfModalData] = useState(null);
   const [authGateData, setAuthGateData] = useState(null);
+  const [programmeDialogOpen, setProgrammeDialogOpen] = useState(false);
   const prevUrlMediaRef = useRef({ video: null, pdf: null, corr: null, isApproved: null });
 
   // Deep linking depuis l'URL (?annee=, ?branche=, ?video=, ?corr=, ?pdf=)
@@ -243,6 +253,11 @@ function Courses() {
       (l) => l && typeof l === "object"
     );
   }, [currentBranch]);
+
+  const branchProgramme = useMemo(
+    () => getBranchProgramme(currentBranch.id),
+    [currentBranch.id]
+  );
 
   // Filtres dynamiques par domaine avec compteurs exacts (zéro doublon)
   const domainFilters = useMemo(() => {
@@ -478,6 +493,24 @@ function Courses() {
                 );
               })}
             </div>
+
+            {branchProgramme && (
+              <div className="ak-hero-prog-row">
+                <button
+                  type="button"
+                  className="ak-hero-prog-btn"
+                  onClick={() => setProgrammeDialogOpen(true)}
+                >
+                  <span className="ak-hero-prog-ic" aria-hidden="true">
+                    <ClipboardList size={14} />
+                  </span>
+                  <span>Programme officiel {currentBranch.nom}</span>
+                  <span className="ak-hero-prog-cnt">
+                    {branchProgramme.sections.length} thèmes
+                  </span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </header>
@@ -595,6 +628,13 @@ function Courses() {
 
               const activeTab = chapterTabMap[chapter.id] || null;
               const isCompact = Boolean(compactVideoMap[chapter.id]);
+              const chapterProg = getChapterProgramme(currentBranch.id, chapter);
+              const progAxesCount = chapterProg
+                ? chapterProg.sections.reduce(
+                    (sum, s) => sum + (Array.isArray(s.parties) && s.parties.length > 0 ? s.parties.length : 1),
+                    0
+                  )
+                : 0;
 
               return (
                 <div key={chapter.id || idx}>
@@ -623,6 +663,12 @@ function Courses() {
                         <span className="ak-card-titre">{chapter.titre}</span>
                         {chapDesc && <span className="ak-card-desc">{chapDesc}</span>}
                         <span className="ak-card-chips">
+                          {progAxesCount > 0 && (
+                            <span className="ak-chip prog">
+                              <ClipboardList size={11} />
+                              <span>Programme officiel</span>
+                            </span>
+                          )}
                           {counts.totalCours > 0 && (
                             <span className={`ak-chip ${counts.coursActive > 0 ? "ok" : ""}`}>
                               <BookOpen size={11} />
@@ -668,6 +714,7 @@ function Courses() {
                             splitChapterResources(chapter);
 
                           const totalTypes =
+                            (progAxesCount > 0 ? 1 : 0) +
                             (fiches.length > 0 ? 1 : 0) +
                             (sessionsVideo.length > 0 ? 1 : 0) +
                             (coursDocs.length > 0 ? 1 : 0) +
@@ -685,6 +732,7 @@ function Courses() {
                             <>
                               <ChapterTabs
                                 counts={{
+                                  programme: progAxesCount,
                                   fiches: fiches.length,
                                   videos: sessionsVideo.length,
                                   cours: coursDocs.length,
@@ -699,7 +747,17 @@ function Courses() {
                                 }
                               />
 
-                              {activeTab && (
+                              {chapterProg && (
+                                <ChapterProgrammePanel
+                                  programme={chapterProg}
+                                  branchNom={currentBranch.nom}
+                                  open={activeTab === "programme"}
+                                  onOpenPdf={openPdf}
+                                  onOpenFullProgramme={() => setProgrammeDialogOpen(true)}
+                                />
+                              )}
+
+                              {activeTab && activeTab !== "programme" && (
                                 <div className="ak-ch-stack">
                                   {/* 1. Fiches de synthèse (Bandeau horizontal compact) */}
                                   {fiches.length > 0 && activeTab === "fiches" && (
@@ -881,6 +939,15 @@ function Courses() {
           onClose={closePdf}
         />
       )}
+
+      {/* Modale Programme Officiel complet de la filière */}
+      <BranchProgrammeDialog
+        open={programmeDialogOpen}
+        onClose={() => setProgrammeDialogOpen(false)}
+        branchNom={currentBranch.nom}
+        programme={branchProgramme}
+        onOpenPdf={openPdf}
+      />
 
       {/* Barrière d'accès membre */}
       {authGateData && (

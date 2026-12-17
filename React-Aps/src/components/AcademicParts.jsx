@@ -4,6 +4,7 @@ import {
   CheckCircle,
   ChevronDown,
   ChevronRight,
+  ClipboardList,
   Eye,
   FileText,
   Folder,
@@ -652,11 +653,20 @@ export function ExerciseTdLine({
 }
 
 /**
- * Boutons repliables internes à un chapitre (`Fiches`, `Vidéos`, `Cours PDF`, `TD & DL`).
+ * Boutons repliables internes à un chapitre (`Programme officiel`, `Fiches`, `Vidéos`, `Cours PDF`, `TD & DL`).
  * Tous repliés au premier moment : l'élève clique sur le bouton correspondant pour ouvrir/replier.
  */
 export function ChapterTabs({ counts, activeTab, onChange }) {
   const tabs = [];
+  if (counts.programme > 0) {
+    tabs.push({
+      id: "programme",
+      label: "Programme officiel",
+      n: counts.programme,
+      Icon: ClipboardList,
+      isProg: true,
+    });
+  }
   if (counts.fiches > 0) tabs.push({ id: "fiches", label: "Fiches", n: counts.fiches, Icon: Layers });
   if (counts.videos > 0) tabs.push({ id: "videos", label: "Vidéos", n: counts.videos, Icon: Video });
   if (counts.cours > 0) tabs.push({ id: "cours", label: "Cours PDF", n: counts.cours, Icon: BookOpen });
@@ -670,14 +680,14 @@ export function ChapterTabs({ counts, activeTab, onChange }) {
       role="group"
       aria-label="Sections du chapitre"
     >
-      {tabs.map(({ id, label, n, Icon }) => {
+      {tabs.map(({ id, label, n, Icon, isProg }) => {
         const on = activeTab === id;
         return (
           <button
             key={id}
             type="button"
             aria-expanded={on}
-            className={`ak-ch-tab ${on ? "on" : ""}`}
+            className={`ak-ch-tab ${isProg ? "is-prog" : ""} ${on ? "on" : ""}`}
             onClick={() => onChange(on ? null : id)}
           >
             <Icon size={13} />

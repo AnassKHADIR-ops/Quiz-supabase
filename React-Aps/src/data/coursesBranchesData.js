@@ -1,5 +1,273 @@
 import { INITIAL_CHAPTERS } from "./chaptersData.js";
 
+const MP_CHAPTERS = [
+  {
+    id: "mp-1",
+    n: 1,
+    titre: "Structures algébriques",
+    cat: "algebre",
+    badge: "Algèbre",
+    description: "Groupes, idéaux, anneaux, corps, morphismes, algèbres.",
+    cours: [{ t: "Cours complet", sous: "Théorie & démonstrations", u: "" }],
+    fiches: [{ t: "Fiche de résumé", sous: "L'essentiel du chapitre", u: "https://drive.google.com/file/d/1ag-3r3rBJ-RQsaQG2ARxz_-LbYMgkE2P/view?usp=sharing" }],
+    tds: [{ t: "TD 1", sous: "Exercices d'application", exo: "", corr: "" }],
+    fiche_url: "https://drive.google.com/file/d/1ag-3r3rBJ-RQsaQG2ARxz_-LbYMgkE2P/view?usp=sharing"
+  },
+  {
+    id: "mp-2",
+    n: 2,
+    titre: "Compléments d'algèbre linéaire",
+    cat: "algebre",
+    badge: "Algèbre",
+    description: "Sommes directes, matrices par blocs, trace, hyperplans.",
+    cours: [{ t: "Cours complet", sous: "Théorie & démonstrations", u: "" }],
+    fiches: [{ t: "Fiche de résumé", sous: "L'essentiel du chapitre", u: "" }],
+    tds: [{ t: "TD 1", sous: "Exercices d'application", exo: "", corr: "" }]
+  },
+  {
+    id: "mp-3",
+    n: 3,
+    titre: "Réduction des endomorphismes",
+    cat: "algebre",
+    badge: "Pilier Concours",
+    description: "Valeurs propres, polynômes annulateurs, diagonalisation, trigonalisation.",
+    cours: [{ t: "Cours complet", sous: "Théorie & démonstrations", u: "" }],
+    fiches: [{ t: "Fiche de résumé", sous: "L'essentiel du chapitre", u: "" }],
+    tds: [{ t: "TD 1", sous: "Exercices d'application", exo: "", corr: "" }]
+  },
+  {
+    id: "mp-4",
+    n: 4,
+    titre: "Topologie des espaces normés",
+    cat: "analyse",
+    badge: "Topologie",
+    description: "Ouverts, fermés, compacité, connexité par arcs, normes équivalentes.",
+    cours: [
+      {
+        t: "Séance 1 (Normes & EVN)",
+        sous: "Théorie & démonstrations",
+        u: "https://drive.google.com/file/d/1D8aUxMGf--TRuYYQJHgmVxCAb4aoO4K0/view?usp=sharing",
+        v: "https://youtu.be/gt-dz_nBt68"
+      },
+      {
+        t: "Séance 2 (Normes équivalentes & distance)",
+        sous: "Théorie & démonstrations",
+        u: "https://drive.google.com/file/d/1NLmS20uOR1O2GQ-vf1nwSBQMtXVWw3TB/view?usp=sharing",
+        v: "https://youtu.be/-iyPBLNn648"
+      },
+      {
+        t: "Séance 3 (Parties bornées, boules & suites)",
+        sous: "Théorie & applications interactives",
+        u: "https://drive.google.com/file/d/15rr5lsKXhRcSi6kIEgeYFw3e2jJpViFF/view?usp=sharing",
+        v: "https://youtu.be/yhKyDz4ofJY"
+      }
+    ],
+    fiches: [
+      {
+        t: "Fiche de résumé",
+        sous: "L'essentiel du cours",
+        u: "https://drive.google.com/file/d/1j9CaHOXMAhP4SyiaYWekTL1EMr_H7wsg/view?usp=sharing"
+      },
+      {
+        t: "Fiche de cours synthétique",
+        sous: "Formules & propriétés clés",
+        u: "https://drive.google.com/file/d/1RyF9URY3FICkHlLaQxATOkC3KRhi8Mtw/view?usp=sharing"
+      },
+      {
+        t: "Fiche de cours complet",
+        sous: "Cours complet détaillé",
+        u: "https://drive.google.com/file/d/1wrkLjq1-B7d4eMWNQuiENE1virfy1XQN/view?usp=sharing"
+      }
+    ],
+    tds: [{ t: "TD 1", sous: "Exercices d'application", exo: "", corr: "" }],
+    videos: [{ t: "Séance interactive — Les normes", sous: "Replay · Séance live", y: "https://youtu.be/gt-dz_nBt68" }],
+    fiche_url: "https://drive.google.com/file/d/1j9CaHOXMAhP4SyiaYWekTL1EMr_H7wsg/view?usp=sharing",
+    video_url: "https://youtu.be/gt-dz_nBt68"
+  },
+  {
+    id: "mp-5",
+    n: 5,
+    titre: "Séries numériques",
+    cat: "analyse",
+    badge: "Analyse",
+    description: "Convergence, règles de comparaison, séries alternées, sommation.",
+    cours: [{ t: "Cours complet", sous: "Théorie & démonstrations", u: "" }],
+    fiches: [{ t: "Fiche de résumé", sous: "L'essentiel du chapitre", u: "" }],
+    tds: [{ t: "TD 1", sous: "Exercices d'application", exo: "", corr: "" }]
+  },
+  {
+    id: "mp-6",
+    n: 6,
+    titre: "Familles sommables",
+    cat: "analyse",
+    badge: "Analyse",
+    description: "Sommabilité, Fubini discret, produit de Cauchy.",
+    cours: [{ t: "Cours complet", sous: "Théorie & démonstrations", u: "" }],
+    fiches: [{ t: "Fiche de résumé", sous: "L'essentiel du chapitre", u: "" }],
+    tds: [{ t: "TD 1", sous: "Exercices d'application", exo: "", corr: "" }]
+  },
+  {
+    id: "mp-7",
+    n: 7,
+    titre: "Suites et séries de fonctions",
+    cat: "analyse",
+    badge: "Analyse",
+    description: "Convergence simple, uniforme, normale et théorèmes d'interversion.",
+    cours: [{ t: "Cours complet", sous: "Théorie & démonstrations", u: "" }],
+    fiches: [{ t: "Fiche de résumé", sous: "L'essentiel du chapitre", u: "" }],
+    tds: [{ t: "TD 1", sous: "Exercices d'application", exo: "", corr: "" }]
+  },
+  {
+    id: "mp-8",
+    n: 8,
+    titre: "Séries entières",
+    cat: "analyse",
+    badge: "Analyse",
+    description: "Rayon de convergence, développement en série entière, fonctions usuelles.",
+    cours: [{ t: "Cours complet", sous: "Théorie & démonstrations", u: "" }],
+    fiches: [{ t: "Fiche de résumé", sous: "L'essentiel du chapitre", u: "" }],
+    tds: [{ t: "TD 1", sous: "Exercices d'application", exo: "", corr: "" }]
+  },
+  {
+    id: "mp-9",
+    n: 9,
+    titre: "Intégration sur un intervalle quelconque",
+    cat: "analyse",
+    badge: "Analyse",
+    description: "Intégrales généralisées, convergence dominée, théorème de Fubini.",
+    cours: [{ t: "Cours complet", sous: "Théorie & démonstrations", u: "" }],
+    fiches: [{ t: "Fiche de résumé", sous: "L'essentiel du chapitre", u: "" }],
+    tds: [{ t: "TD 1", sous: "Exercices d'application", exo: "", corr: "" }]
+  },
+  {
+    id: "mp-10",
+    n: 10,
+    titre: "Intégrales à paramètre",
+    cat: "analyse",
+    badge: "Analyse",
+    description: "Continuité, dérivabilité sous le signe intégral, applications.",
+    cours: [{ t: "Cours complet", sous: "Théorie & démonstrations", u: "" }],
+    fiches: [{ t: "Fiche de résumé", sous: "L'essentiel du chapitre", u: "" }],
+    tds: [{ t: "TD 1", sous: "Exercices d'application", exo: "", corr: "" }]
+  },
+  {
+    id: "mp-11",
+    n: 11,
+    titre: "Équations différentielles linéaires",
+    cat: "analyse",
+    badge: "Analyse",
+    description: "Systèmes différentiels, wronskien, méthode de variation des constantes.",
+    cours: [{ t: "Cours complet", sous: "Théorie & démonstrations", u: "" }],
+    fiches: [{ t: "Fiche de résumé", sous: "L'essentiel du chapitre", u: "" }],
+    tds: [{ t: "TD 1", sous: "Exercices d'application", exo: "", corr: "" }]
+  },
+  {
+    id: "mp-12",
+    n: 12,
+    titre: "Calcul différentiel",
+    cat: "analyse",
+    badge: "Analyse Avancée",
+    description: "Dérivées partielles, différentielle, gradient, extremums locaux et globaux.",
+    cours: [{ t: "Cours complet", sous: "Théorie & démonstrations", u: "" }],
+    fiches: [{ t: "Fiche de résumé", sous: "L'essentiel du chapitre", u: "" }],
+    tds: [{ t: "TD 1", sous: "Exercices d'application", exo: "", corr: "" }]
+  },
+  {
+    id: "mp-13",
+    n: 13,
+    titre: "Espaces préhilbertiens et euclidiens",
+    cat: "geometrie",
+    badge: "Géométrie & Algèbre",
+    description: "Produit scalaire, orthogonalité, projection, distance, inégalité de Jensen.",
+    cours: [
+      {
+        t: "Séance 1 (Produit scalaire)",
+        sous: "Théorie, démonstrations et applications",
+        u: "https://drive.google.com/file/d/1Kt6mwfiKp_fMYaOvXT36Nzar7gI9AdZP/view?usp=sharing",
+        v: "https://youtu.be/1FsyIs3b584"
+      },
+      {
+        t: "Séance 2 (Orthogonalité)",
+        sous: "Théorie, démonstrations et applications",
+        u: "https://drive.google.com/file/d/1Wxy3FiqERxLg3y4KRDnC9Odr1ZZPy_A4/view?usp=sharing",
+        v: "https://youtu.be/8dH0NMKnQ_4"
+      },
+      {
+        t: "Séance 3 de cours",
+        sous: "Théorie, démonstrations et applications",
+        u: "https://drive.google.com/file/d/1CJ8EwgteCVqN8NczvRiah-WMecsIAL1T/view?usp=sharing",
+        v: "https://youtu.be/yWdVgNslkug"
+      },
+      {
+        t: "Séance 4 de cours",
+        sous: "Théorie, démonstrations et applications",
+        u: "https://drive.google.com/file/d/1qYrC-fr2KjtuXp1AabjIaGTXED3PN9p9/view?usp=sharing",
+        v: "https://youtu.be/9fDOolSob9A"
+      },
+      {
+        t: "Séance 5: distance à un sous espace vectoriels de dimension finie. Applications",
+        sous: "Théorie, démonstrations et applications",
+        u: "https://drive.google.com/file/d/1-EY9Lu0vtIMqNjgcT3bthSrtnB01iiKU/view?usp=sharing",
+        v: "https://youtu.be/fkjk2xaxVQI?si=mPs-mYa0PLvJ6L_O"
+      }
+    ],
+    fiches: [
+      {
+        t: "Fiche de résumé",
+        sous: "L'essentiel du chapitre",
+        u: "https://drive.google.com/file/d/1B3zEjKJe1GjlZ0hZKjR4ASSZ0TD1yuLg/view?usp=sharing"
+      }
+    ],
+    tds: [{ t: "TD 1", sous: "Exercices d'application", exo: "https://drive.google.com/file/d/1GDUUPRqrHzVYnYSs9k5A9yLQW11uXGqE/view?usp=sharing", corr: "" }],
+    fiche_url: "https://drive.google.com/file/d/1B3zEjKJe1GjlZ0hZKjR4ASSZ0TD1yuLg/view?usp=sharing",
+    video_url: "https://youtu.be/1FsyIs3b584"
+  },
+  {
+    id: "mp-14",
+    n: 14,
+    titre: "Probabilités discrètes",
+    cat: "probabilites",
+    badge: "Probabilités",
+    description: "Espaces probabilisés, variables aléatoires discrètes, lois usuelles, espérance, variance.",
+    cours: [{ t: "Cours complet", sous: "Théorie & démonstrations", u: "" }],
+    fiches: [{ t: "Fiche de résumé", sous: "L'essentiel du chapitre", u: "" }],
+    tds: [{ t: "TD 1", sous: "Exercices d'application", exo: "", corr: "" }]
+  }
+];
+
+/**
+ * Pour la filière PSI : recopie tous les chapitres de MP sauf « Structures algébriques »,
+ * qui n'est pas inclus dans le programme officiel PSI.
+ */
+export function buildPsiChaptersFromMp(mpChapters = MP_CHAPTERS) {
+  return (Array.isArray(mpChapters) ? mpChapters : [])
+    .filter((ch) => {
+      if (!ch || typeof ch !== "object") return false;
+      const norm = String(ch.titre || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase();
+      return !norm.includes("structure") || !norm.includes("algebriq");
+    })
+    .map((ch, idx) => {
+      const cleanDesc =
+        typeof ch.description === "string"
+          ? ch.description
+              .replace(/\ben MP\b/g, "en PSI")
+              .replace(/\bde MP\b/g, "de PSI")
+              .replace(/\bMP\s*\/\s*MP\*/g, "PSI / PSI*")
+          : ch.description;
+      return {
+        ...ch,
+        id: `psi-${idx + 1}`,
+        n: idx + 1,
+        description: cleanDesc,
+      };
+    });
+}
+
+const PSI_CHAPTERS = buildPsiChaptersFromMp(MP_CHAPTERS);
+
 export const CPGE_CURRICULUM = {
   annee1: {
     id: "annee-1",
@@ -392,240 +660,7 @@ export const CPGE_CURRICULUM = {
             cover: null
           }
         ],
-        chapitres: [
-          {
-            id: "mp-1",
-            n: 1,
-            titre: "Structures algébriques",
-            cat: "algebre",
-            badge: "Algèbre",
-            description: "Groupes, idéaux, anneaux, corps, morphismes, algèbres.",
-            cours: [{ t: "Cours complet", sous: "Théorie & démonstrations", u: "" }],
-            fiches: [{ t: "Fiche de résumé", sous: "L'essentiel du chapitre", u: "https://drive.google.com/file/d/1ag-3r3rBJ-RQsaQG2ARxz_-LbYMgkE2P/view?usp=sharing" }],
-            tds: [{ t: "TD 1", sous: "Exercices d'application", exo: "", corr: "" }],
-            fiche_url: "https://drive.google.com/file/d/1ag-3r3rBJ-RQsaQG2ARxz_-LbYMgkE2P/view?usp=sharing"
-          },
-          {
-            id: "mp-2",
-            n: 2,
-            titre: "Compléments d'algèbre linéaire",
-            cat: "algebre",
-            badge: "Algèbre",
-            description: "Sommes directes, matrices par blocs, trace, hyperplans.",
-            cours: [{ t: "Cours complet", sous: "Théorie & démonstrations", u: "" }],
-            fiches: [{ t: "Fiche de résumé", sous: "L'essentiel du chapitre", u: "" }],
-            tds: [{ t: "TD 1", sous: "Exercices d'application", exo: "", corr: "" }]
-          },
-          {
-            id: "mp-3",
-            n: 3,
-            titre: "Réduction des endomorphismes",
-            cat: "algebre",
-            badge: "Pilier Concours",
-            description: "Valeurs propres, polynômes annulateurs, diagonalisation, trigonalisation.",
-            cours: [{ t: "Cours complet", sous: "Théorie & démonstrations", u: "" }],
-            fiches: [{ t: "Fiche de résumé", sous: "L'essentiel du chapitre", u: "" }],
-            tds: [{ t: "TD 1", sous: "Exercices d'application", exo: "", corr: "" }]
-          },
-          {
-            id: "mp-4",
-            n: 4,
-            titre: "Topologie des espaces normés",
-            cat: "analyse",
-            badge: "Topologie",
-            description: "Ouverts, fermés, compacité, connexité par arcs, normes équivalentes.",
-            cours: [
-              {
-                t: "Séance 1 (Normes & EVN)",
-                sous: "Théorie & démonstrations",
-                u: "https://drive.google.com/file/d/1D8aUxMGf--TRuYYQJHgmVxCAb4aoO4K0/view?usp=sharing",
-                v: "https://youtu.be/gt-dz_nBt68"
-              },
-              {
-                t: "Séance 2 (Normes équivalentes & distance)",
-                sous: "Théorie & démonstrations",
-                u: "https://drive.google.com/file/d/1NLmS20uOR1O2GQ-vf1nwSBQMtXVWw3TB/view?usp=sharing",
-                v: "https://youtu.be/-iyPBLNn648"
-              },
-              {
-                t: "Séance 3 (Parties bornées, boules & suites)",
-                sous: "Théorie & applications interactives",
-                u: "https://drive.google.com/file/d/15rr5lsKXhRcSi6kIEgeYFw3e2jJpViFF/view?usp=sharing",
-                v: "https://youtu.be/yhKyDz4ofJY"
-              }
-            ],
-            fiches: [
-              {
-                t: "Fiche de résumé",
-                sous: "L'essentiel du cours",
-                u: "https://drive.google.com/file/d/1j9CaHOXMAhP4SyiaYWekTL1EMr_H7wsg/view?usp=sharing"
-              },
-              {
-                t: "Fiche de cours synthétique",
-                sous: "Formules & propriétés clés",
-                u: "https://drive.google.com/file/d/1RyF9URY3FICkHlLaQxATOkC3KRhi8Mtw/view?usp=sharing"
-              },
-              {
-                t: "Fiche de cours complet",
-                sous: "Cours complet détaillé",
-                u: "https://drive.google.com/file/d/1wrkLjq1-B7d4eMWNQuiENE1virfy1XQN/view?usp=sharing"
-              }
-            ],
-            tds: [{ t: "TD 1", sous: "Exercices d'application", exo: "", corr: "" }],
-            videos: [{ t: "Séance interactive — Les normes", sous: "Replay · Séance live", y: "https://youtu.be/gt-dz_nBt68" }],
-            fiche_url: "https://drive.google.com/file/d/1j9CaHOXMAhP4SyiaYWekTL1EMr_H7wsg/view?usp=sharing",
-            video_url: "https://youtu.be/gt-dz_nBt68"
-          },
-          {
-            id: "mp-5",
-            n: 5,
-            titre: "Séries numériques",
-            cat: "analyse",
-            badge: "Analyse",
-            description: "Convergence, règles de comparaison, séries alternées, sommation.",
-            cours: [{ t: "Cours complet", sous: "Théorie & démonstrations", u: "" }],
-            fiches: [{ t: "Fiche de résumé", sous: "L'essentiel du chapitre", u: "" }],
-            tds: [{ t: "TD 1", sous: "Exercices d'application", exo: "", corr: "" }]
-          },
-          {
-            id: "mp-6",
-            n: 6,
-            titre: "Familles sommables",
-            cat: "analyse",
-            badge: "Analyse",
-            description: "Sommabilité, Fubini discret, produit de Cauchy.",
-            cours: [{ t: "Cours complet", sous: "Théorie & démonstrations", u: "" }],
-            fiches: [{ t: "Fiche de résumé", sous: "L'essentiel du chapitre", u: "" }],
-            tds: [{ t: "TD 1", sous: "Exercices d'application", exo: "", corr: "" }]
-          },
-          {
-            id: "mp-7",
-            n: 7,
-            titre: "Suites et séries de fonctions",
-            cat: "analyse",
-            badge: "Analyse",
-            description: "Convergence simple, uniforme, normale et théorèmes d'interversion.",
-            cours: [{ t: "Cours complet", sous: "Théorie & démonstrations", u: "" }],
-            fiches: [{ t: "Fiche de résumé", sous: "L'essentiel du chapitre", u: "" }],
-            tds: [{ t: "TD 1", sous: "Exercices d'application", exo: "", corr: "" }]
-          },
-          {
-            id: "mp-8",
-            n: 8,
-            titre: "Séries entières",
-            cat: "analyse",
-            badge: "Analyse",
-            description: "Rayon de convergence, développement en série entière, fonctions usuelles.",
-            cours: [{ t: "Cours complet", sous: "Théorie & démonstrations", u: "" }],
-            fiches: [{ t: "Fiche de résumé", sous: "L'essentiel du chapitre", u: "" }],
-            tds: [{ t: "TD 1", sous: "Exercices d'application", exo: "", corr: "" }]
-          },
-          {
-            id: "mp-9",
-            n: 9,
-            titre: "Intégration sur un intervalle quelconque",
-            cat: "analyse",
-            badge: "Analyse",
-            description: "Intégrales généralisées, convergence dominée, théorème de Fubini.",
-            cours: [{ t: "Cours complet", sous: "Théorie & démonstrations", u: "" }],
-            fiches: [{ t: "Fiche de résumé", sous: "L'essentiel du chapitre", u: "" }],
-            tds: [{ t: "TD 1", sous: "Exercices d'application", exo: "", corr: "" }]
-          },
-          {
-            id: "mp-10",
-            n: 10,
-            titre: "Intégrales à paramètre",
-            cat: "analyse",
-            badge: "Analyse",
-            description: "Continuité, dérivabilité sous le signe intégral, applications.",
-            cours: [{ t: "Cours complet", sous: "Théorie & démonstrations", u: "" }],
-            fiches: [{ t: "Fiche de résumé", sous: "L'essentiel du chapitre", u: "" }],
-            tds: [{ t: "TD 1", sous: "Exercices d'application", exo: "", corr: "" }]
-          },
-          {
-            id: "mp-11",
-            n: 11,
-            titre: "Équations différentielles linéaires",
-            cat: "analyse",
-            badge: "Analyse",
-            description: "Systèmes différentiels, wronskien, méthode de variation des constantes.",
-            cours: [{ t: "Cours complet", sous: "Théorie & démonstrations", u: "" }],
-            fiches: [{ t: "Fiche de résumé", sous: "L'essentiel du chapitre", u: "" }],
-            tds: [{ t: "TD 1", sous: "Exercices d'application", exo: "", corr: "" }]
-          },
-          {
-            id: "mp-12",
-            n: 12,
-            titre: "Calcul différentiel",
-            cat: "analyse",
-            badge: "Analyse Avancée",
-            description: "Dérivées partielles, différentielle, gradient, extremums locaux et globaux.",
-            cours: [{ t: "Cours complet", sous: "Théorie & démonstrations", u: "" }],
-            fiches: [{ t: "Fiche de résumé", sous: "L'essentiel du chapitre", u: "" }],
-            tds: [{ t: "TD 1", sous: "Exercices d'application", exo: "", corr: "" }]
-          },
-          {
-            id: "mp-13",
-            n: 13,
-            titre: "Espaces préhilbertiens et euclidiens",
-            cat: "geometrie",
-            badge: "Géométrie & Algèbre",
-            description: "Produit scalaire, orthogonalité, projection, distance, inégalité de Jensen.",
-            cours: [
-              {
-                t: "Séance 1 (Produit scalaire)",
-                sous: "Théorie, démonstrations et applications",
-                u: "https://drive.google.com/file/d/1Kt6mwfiKp_fMYaOvXT36Nzar7gI9AdZP/view?usp=sharing",
-                v: "https://youtu.be/1FsyIs3b584"
-              },
-              {
-                t: "Séance 2 (Orthogonalité)",
-                sous: "Théorie, démonstrations et applications",
-                u: "https://drive.google.com/file/d/1Wxy3FiqERxLg3y4KRDnC9Odr1ZZPy_A4/view?usp=sharing",
-                v: "https://youtu.be/8dH0NMKnQ_4"
-              },
-              {
-                t: "Séance 3 de cours",
-                sous: "Théorie, démonstrations et applications",
-                u: "https://drive.google.com/file/d/1CJ8EwgteCVqN8NczvRiah-WMecsIAL1T/view?usp=sharing",
-                v: "https://youtu.be/yWdVgNslkug"
-              },
-              {
-                t: "Séance 4 de cours",
-                sous: "Théorie, démonstrations et applications",
-                u: "https://drive.google.com/file/d/1qYrC-fr2KjtuXp1AabjIaGTXED3PN9p9/view?usp=sharing",
-                v: "https://youtu.be/9fDOolSob9A"
-              },
-              {
-                t: "Séance 5: distance à un sous espace vectoriels de dimension finie. Applications",
-                sous: "Théorie, démonstrations et applications",
-                u: "https://drive.google.com/file/d/1-EY9Lu0vtIMqNjgcT3bthSrtnB01iiKU/view?usp=sharing",
-                v: "https://youtu.be/fkjk2xaxVQI?si=mPs-mYa0PLvJ6L_O"
-              }
-            ],
-            fiches: [
-              {
-                t: "Fiche de résumé",
-                sous: "L'essentiel du chapitre",
-                u: "https://drive.google.com/file/d/1B3zEjKJe1GjlZ0hZKjR4ASSZ0TD1yuLg/view?usp=sharing"
-              }
-            ],
-            tds: [{ t: "TD 1", sous: "Exercices d'application", exo: "https://drive.google.com/file/d/1GDUUPRqrHzVYnYSs9k5A9yLQW11uXGqE/view?usp=sharing", corr: "" }],
-            fiche_url: "https://drive.google.com/file/d/1B3zEjKJe1GjlZ0hZKjR4ASSZ0TD1yuLg/view?usp=sharing",
-            video_url: "https://youtu.be/1FsyIs3b584"
-          },
-          {
-            id: "mp-14",
-            n: 14,
-            titre: "Probabilités discrètes",
-            cat: "probabilites",
-            badge: "Probabilités",
-            description: "Espaces probabilisés, variables aléatoires discrètes, lois usuelles, espérance, variance.",
-            cours: [{ t: "Cours complet", sous: "Théorie & démonstrations", u: "" }],
-            fiches: [{ t: "Fiche de résumé", sous: "L'essentiel du chapitre", u: "" }],
-            tds: [{ t: "TD 1", sous: "Exercices d'application", exo: "", corr: "" }]
-          }
-        ]
+        chapitres: MP_CHAPTERS
       },
       {
         id: "psi",
@@ -633,47 +668,7 @@ export const CPGE_CURRICULUM = {
         label: "Physique & Sciences de l'Ingénieur (PSI / PSI*)",
         badge: "Concours Ingénierie",
         icon: "∫",
-        chapitres: [
-          {
-            id: "psi-1",
-            n: 1,
-            titre: "Réduction des matrices & Systèmes différentiels",
-            cat: "algebre",
-            badge: "Algèbre & SI",
-            description: "Diagonalisation, trigonalisation et résolution de X' = AX pour la dynamique des systèmes.",
-            fiche_url: "",
-            enonce_url: "",
-            correction_url: null,
-            video_url: null,
-            video_duration: null
-          },
-          {
-            id: "psi-2",
-            n: 2,
-            titre: "Espaces euclidiens & Isométries vectorielles",
-            cat: "algebre",
-            badge: "Géométrie",
-            description: "Matrices orthogonales, réflexions, rotations et orthogonalité.",
-            fiche_url: "https://drive.google.com/file/d/1bRrvkojc9E-MZiYS35LArTJi44bln8Zy/view?usp=sharing",
-            enonce_url: "",
-            correction_url: null,
-            video_url: "https://youtu.be/1FsyIs3b584",
-            video_duration: "40 min"
-          },
-          {
-            id: "psi-3",
-            n: 3,
-            titre: "Séries & Intégrales à paramètre",
-            cat: "analyse",
-            badge: "Analyse",
-            description: "Théorème de convergence dominée, intégration terme à terme et transformées intégrales.",
-            fiche_url: "https://drive.google.com/file/d/1KHTrCFgCFXOjYtew6_2xWm6jiKSjkYdc/view?usp=sharing",
-            enonce_url: "",
-            correction_url: null,
-            video_url: "https://youtu.be/VNkWUwhJT2g",
-            video_duration: "50 min"
-          }
-        ]
+        chapitres: PSI_CHAPTERS
       },
       {
         id: "tsi2",

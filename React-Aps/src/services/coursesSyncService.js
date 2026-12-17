@@ -1,4 +1,4 @@
-import { CPGE_CURRICULUM } from "../data/coursesBranchesData.js";
+import { buildPsiChaptersFromMp, CPGE_CURRICULUM } from "../data/coursesBranchesData.js";
 
 const CACHE_KEY = "courses_live_curriculum";
 const CACHE_TIMESTAMP_KEY = "courses_last_synced";
@@ -70,11 +70,23 @@ export function sanitizeCurriculum(raw) {
     return cleanBranches.length > 0 ? { ...fallbackYr, ...yrObj, branches: cleanBranches } : fallbackYr;
   };
 
+  const annee1 = sanitizeYear(raw.annee1, CPGE_CURRICULUM.annee1);
+  const annee2 = sanitizeYear(raw.annee2, CPGE_CURRICULUM.annee2);
+
+  // Aligne la filière PSI sur les chapitres de MP (sans « Structures algébriques »)
+  if (Array.isArray(annee2.branches)) {
+    const mpBranch = annee2.branches.find((b) => b.id === "mp");
+    const psiBranch = annee2.branches.find((b) => b.id === "psi");
+    if (mpBranch && psiBranch && Array.isArray(mpBranch.chapitres) && mpBranch.chapitres.length > 0) {
+      psiBranch.chapitres = buildPsiChaptersFromMp(mpBranch.chapitres);
+    }
+  }
+
   return {
     ...CPGE_CURRICULUM,
     ...raw,
-    annee1: sanitizeYear(raw.annee1, CPGE_CURRICULUM.annee1),
-    annee2: sanitizeYear(raw.annee2, CPGE_CURRICULUM.annee2),
+    annee1,
+    annee2,
   };
 }
 
