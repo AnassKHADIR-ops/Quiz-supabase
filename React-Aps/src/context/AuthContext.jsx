@@ -149,14 +149,24 @@ export function AuthProvider({ children }) {
           if (payload.new) {
             setUser((prev) => {
               if (!prev) return prev;
+              const trialExpiresAt = payload.new.trial_expires_at || null;
+              const isStaffNext = (payload.new.role || prev.role) === "teacher" || (payload.new.role || prev.role) === "admin";
+              const expired = !isStaffNext && Boolean(trialExpiresAt) && new Date(trialExpiresAt).getTime() <= Date.now();
+              const nextStatus = expired && (payload.new.status || prev.status) === "approved"
+                ? "revoked"
+                : (payload.new.status || prev.status);
               const updated = {
                 ...prev,
                 name: payload.new.full_name || prev.name,
                 email: payload.new.email || prev.email,
                 role: payload.new.role || prev.role,
-                status: payload.new.status || prev.status,
+                status: nextStatus,
                 approved_at: payload.new.approved_at,
-                revoked_at: payload.new.revoked_at,
+                revoked_at: payload.new.revoked_at || (expired ? trialExpiresAt : null),
+                trial_started_at: payload.new.trial_started_at || null,
+                trial_expires_at: trialExpiresAt,
+                trial_days: payload.new.trial_days || null,
+                is_trial: !isStaffNext && nextStatus === "approved" && Boolean(trialExpiresAt) && !expired,
               };
               setCachedUser(updated);
               return updated;
@@ -262,10 +272,45 @@ export function AuthProvider({ children }) {
   const isStaff = useMemo(() => user?.role === "teacher" || user?.role === "admin", [user]);
   const isTeacher = isStaff;
   const isAdmin = isStaff;
-  const isApproved = useMemo(() => isStaff || user?.status === "approved", [isStaff, user]);
+  const isTrialExpired = useMemo(() => {
+    if (isStaff || !user?.trial_expires_at) return false;
+    return new Date(user.trial_expires_at).getTime() <= Date.now();
+  }, [isStaff, user]);
+  const isTrial = useMemo(
+    () => !isStaff && user?.status === "approved" && Boolean(user?.trial_expires_at) && !isTrialExpired,
+    [isStaff, user, isTrialExpired]
+  );
+  const isApproved = useMemo(
+    () => isStaff || (user?.status === "approved" && !isTrialExpired),
+    [isStaff, user, isTrialExpired]
+  );
   const isPending = useMemo(() => !isStaff && user?.status === "pending", [isStaff, user]);
   const isRejected = useMemo(() => !isStaff && user?.status === "rejected", [isStaff, user]);
-  const isRevoked = useMemo(() => !isStaff && user?.status === "revoked", [isStaff, user]);
+  const isRevoked = useMemo(
+    () => !isStaff && (user?.status === "revoked" || (user?.status === "approved" && isTrialExpired)),
+    [isStaff, user, isTrialExpired]
+  );
+
+  // Automatic live revocation timer if a trial student keeps the tab open past deadline
+  useEffect(() => {
+    if (isStaff || !user?.id || user?.status !== "approved" || !user?.trial_expires_at) return;
+    const msLeft = new Date(user.trial_expires_at).getTime() - Date.now();
+    if (msLeft <= 0) {
+      supabase.rpc("sync_my_access_status").catch(() => {});
+      setUser((prev) => {
+        if (!prev) return prev;
+        const next = { ...prev, status: "revoked", revoked_at: prev.trial_expires_at, is_trial: false };
+        setCachedUser(next);
+        return next;
+      });
+      return;
+    }
+    const waitMs = Math.min(msLeft + 500, 3_600_000);
+    const timer = setTimeout(() => {
+      refreshUser();
+    }, waitMs);
+    return () => clearTimeout(timer);
+  }, [isStaff, user?.id, user?.status, user?.trial_expires_at]);
 
   return (
     <AuthContext.Provider
@@ -275,6 +320,7 @@ export function AuthProvider({ children }) {
         isStaff,
         isTeacher,
         isAdmin,
+        isTrial,
         isApproved,
         isPending,
         isRejected,

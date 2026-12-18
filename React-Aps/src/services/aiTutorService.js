@@ -228,7 +228,66 @@ export async function submitProfessorEscalation({
     }
     throw new Error(error.message || "Impossible d'envoyer votre message au professeur.");
   }
+
+  // Notification instantanée sur Telegram (non bloquante si non encore configurée)
+  notifyTelegramStudentMessage({
+    studentName: payload.student_name,
+    studentEmail: payload.student_email,
+    studentPhone: payload.student_phone,
+    branch: payload.branch,
+    reason: payload.reason,
+    currentPath: payload.current_path,
+    studentMessage: payload.student_message,
+    imageDataUrl: payload.image_data_url,
+  }).catch(() => {});
+
   return payload;
+}
+
+export async function notifyTelegramStudentMessage(details) {
+  const token = await getAccessToken();
+  if (!token) return { ok: false, sent: false };
+  const res = await fetch("/api/telegram/notify", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({
+      type: "student_message",
+      ...details,
+    }),
+  });
+  return res.json().catch(() => ({ ok: res.ok }));
+}
+
+export async function fetchTelegramStatus() {
+  const token = await getAccessToken();
+  if (!token) return { ok: false, configured: false };
+  const res = await fetch("/api/telegram/notify", {
+    method: "GET",
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  return res.json().catch(() => ({ ok: false, configured: false }));
+}
+
+export async function sendTelegramTestAlert() {
+  const token = await getAccessToken();
+  if (!token) throw new Error("Session expirée. Reconnectez-vous.");
+  const res = await fetch("/api/telegram/notify", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ type: "test" }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.ok) {
+    throw new Error(data?.error || "Impossible d'envoyer la notification de test Telegram.");
+  }
+  return data;
 }
 
 export async function fetchStudentInboxItems(userId) {

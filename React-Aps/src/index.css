@@ -1186,25 +1186,6 @@ dialog.qcm-import-dialog::backdrop {
 .pct-fill.low    { background: var(--danger); }
 
 /* ════════════════════════════════════════
-   PODIUM (dashboard ranking)
-   ════════════════════════════════════════ */
-.podium { display: flex; align-items: flex-end; justify-content: center; gap: var(--space-3); margin-bottom: var(--space-7); padding-top: var(--space-6); }
-.podium-item { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); }
-.podium-medal { color: var(--text-muted); }
-.podium-avatar { width: 54px; height: 54px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-family: 'Outfit', sans-serif; font-size: 1.2rem; color: white; background: var(--text-muted); box-shadow: var(--shadow-sm); transition: transform .15s; text-decoration: none; }
-.podium-avatar:hover { transform: scale(1.06); }
-.podium-name { font-weight: 700; font-size: 0.85rem; color: var(--text); max-width: 90px; word-break: break-word; text-align: center; line-height: 1.2; }
-.podium-pct { font-weight: 800; font-size: 1rem; font-family: 'Outfit', sans-serif; color: var(--text-muted); }
-.podium-bar { width: 80px; border-radius: var(--radius-sm) var(--radius-sm) 0 0; display: flex; align-items: center; justify-content: center; background: var(--surface-2); border: 1px solid var(--border); border-bottom: none; }
-.podium-bar span { font-weight: 800; font-size: 1.2rem; font-family: 'Outfit', sans-serif; color: var(--text-muted); }
-.podium-item--1 .podium-medal, .podium-item--1 .podium-pct, .podium-item--1 .podium-bar span { color: var(--warning); }
-.podium-item--1 .podium-avatar { background: var(--warning); }
-.podium-item--1 .podium-bar { background: var(--warning-light); border-color: var(--warning); }
-.podium-item--3 .podium-medal, .podium-item--3 .podium-pct, .podium-item--3 .podium-bar span { color: #b5651d; }
-.podium-item--3 .podium-avatar { background: #b5651d; }
-.podium-item--3 .podium-bar { background: rgba(181,101,29,.12); border-color: #b5651d; }
-
-/* ════════════════════════════════════════
    AUTH PAGES
    ════════════════════════════════════════ */
 .auth-page {

@@ -20,12 +20,24 @@ function localVercelApiPlugin() {
           res.end(JSON.stringify({ ok: false, error: "Erreur locale /api/ai/chat" }));
         }
       });
+
+      server.middlewares.use("/api/telegram/notify", async (req, res) => {
+        try {
+          const mod = await import("./api/telegram/notify.js");
+          await mod.default(req, res);
+        } catch (err) {
+          console.error("[vite-dev /api/telegram/notify] error:", err);
+          res.statusCode = 500;
+          res.setHeader("Content-Type", "application/json; charset=utf-8");
+          res.end(JSON.stringify({ ok: false, error: "Erreur locale /api/telegram/notify" }));
+        }
+      });
     },
   };
 }
 
 export default defineConfig(({ mode }) => {
-  // Charger les clés IA serveur depuis .env.local dans process.env (dev uniquement, jamais exposées au bundle client)
+  // Charger les clés IA et Telegram serveur depuis .env.local dans process.env (dev uniquement, jamais exposées au bundle client)
   const serverEnv = loadEnv(mode, process.cwd(), "");
   for (const key of [
     "GEMINI_API_KEY",
@@ -33,6 +45,8 @@ export default defineConfig(({ mode }) => {
     "GROQ_API_KEY",
     "OPENROUTER_API_KEY",
     "AI_STUDENT_DAILY_LIMIT",
+    "TELEGRAM_BOT_TOKEN",
+    "TELEGRAM_CHAT_ID",
     "VITE_SUPABASE_URL",
     "VITE_SUPABASE_ANON_KEY",
   ]) {

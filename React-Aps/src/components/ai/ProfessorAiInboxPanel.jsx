@@ -18,7 +18,9 @@ import {
   compressImageFile,
   deleteTeacherInboxItem,
   fetchTeacherInbox,
+  fetchTelegramStatus,
   replyTeacherInboxItem,
+  sendTelegramTestAlert,
   updateTeacherInboxStatus,
 } from "../../services/aiTutorService.js";
 import "./aiTutor.css";
@@ -49,6 +51,8 @@ export default function ProfessorAiInboxPanel({ onNewCountChange, onToast }) {
   const [draftImages, setDraftImages] = useState({});
   const [submittingId, setSubmittingId] = useState(null);
   const [zoomImage, setZoomImage] = useState(null);
+  const [telegramStatus, setTelegramStatus] = useState({ loading: true, configured: false });
+  const [testingTelegram, setTestingTelegram] = useState(false);
 
   const fileInputRefs = useRef({});
 
@@ -62,7 +66,7 @@ export default function ProfessorAiInboxPanel({ onNewCountChange, onToast }) {
       const newCount = res.items.filter((i) => i.status === "new").length;
       onNewCountChange?.(newCount);
     } catch (err) {
-      setError(err.message || "Erreur lors du chargement de la boîte de réception IA.");
+      setError(err.message || "Erreur lors du chargement de la boîte de réception.");
     } finally {
       setLoading(false);
     }
@@ -70,7 +74,23 @@ export default function ProfessorAiInboxPanel({ onNewCountChange, onToast }) {
 
   useEffect(() => {
     loadInbox();
+    fetchTelegramStatus()
+      .then((res) => setTelegramStatus({ loading: false, configured: Boolean(res?.configured) }))
+      .catch(() => setTelegramStatus({ loading: false, configured: false }));
   }, [loadInbox]);
+
+  const handleTestTelegram = async () => {
+    setTestingTelegram(true);
+    setError("");
+    try {
+      await sendTelegramTestAlert();
+      onToast?.("Notification de test envoyée sur Telegram !");
+    } catch (err) {
+      setError(err.message || "Erreur lors du test Telegram.");
+    } finally {
+      setTestingTelegram(false);
+    }
+  };
 
   const counts = useMemo(() => {
     const newC = items.filter((i) => i.status === "new").length;
@@ -198,17 +218,97 @@ export default function ProfessorAiInboxPanel({ onNewCountChange, onToast }) {
               margin: 0,
             }}
           >
-            <Inbox size={20} /> Messages IA &amp; Questions d&apos;étudiants
+            <Inbox size={20} /> Messages &amp; Questions d&apos;étudiants
           </h2>
           <p style={{ color: "var(--text-muted)", fontSize: "0.86rem", marginTop: 4 }}>
-            Répondez aux blocages transmis depuis le Tuteur IA. Vos réponses s&apos;affichent instantanément dans
-            l&apos;onglet « Prof » de l&apos;étudiant.
+            Répondez aux messages envoyés par vos étudiants. Vos réponses s&apos;affichent instantanément dans
+            leur onglet « Prof », et chaque nouveau message déclenche une alerte Telegram.
           </p>
         </div>
 
         <button type="button" className="btn btn-secondary btn-sm" onClick={loadInbox} disabled={loading}>
           <RefreshCw size={14} /> {loading ? "Chargement..." : "Actualiser"}
         </button>
+      </div>
+
+      {/* Bandeau Notifications Telegram instantanées (@BotFather) */}
+      <div
+        style={{
+          marginBottom: 18,
+          padding: "12px 15px",
+          borderRadius: 12,
+          border: telegramStatus.configured
+            ? "1px solid rgba(14, 165, 233, 0.35)"
+            : "1px solid rgba(217, 119, 6, 0.35)",
+          background: telegramStatus.configured
+            ? "rgba(14, 165, 233, 0.08)"
+            : "rgba(245, 158, 11, 0.07)",
+          display: "flex",
+          flexDirection: "column",
+          gap: 8,
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: 10,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+            <Send
+              size={16}
+              style={{ color: telegramStatus.configured ? "#0284c7" : "#d97706", flexShrink: 0 }}
+            />
+            <div style={{ fontSize: "0.84rem", color: "var(--text)" }}>
+              <strong>Notifications Telegram (@BotFather) : </strong>
+              {telegramStatus.loading ? (
+                <span style={{ color: "var(--text-muted)" }}>Vérification…</span>
+              ) : telegramStatus.configured ? (
+                <span style={{ color: "#0284c7", fontWeight: 700 }}>
+                  Actives (alertes instantanées à chaque message élève)
+                </span>
+              ) : (
+                <span style={{ color: "#b45309", fontWeight: 700 }}>
+                  À activer (ajoutez TELEGRAM_BOT_TOKEN &amp; TELEGRAM_CHAT_ID dans Vercel)
+                </span>
+              )}
+            </div>
+          </div>
+
+          {telegramStatus.configured && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={handleTestTelegram}
+              disabled={testingTelegram}
+              style={{ borderColor: "rgba(2, 132, 199, 0.4)", color: "#0284c7", fontWeight: 700 }}
+            >
+              <Send size={13} /> {testingTelegram ? "Envoi…" : "Tester sur Telegram"}
+            </button>
+          )}
+        </div>
+
+        {!telegramStatus.loading && !telegramStatus.configured && (
+          <details style={{ fontSize: "0.79rem", color: "var(--text-muted)", lineHeight: 1.55 }}>
+            <summary style={{ cursor: "pointer", fontWeight: 700, color: "var(--primary)" }}>
+              Guide rapide de configuration (2 minutes avec @BotFather)
+            </summary>
+            <ol style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+              <li>
+                Ouvrez <strong>@BotFather</strong> sur Telegram, envoyez <code>/newbot</code>, choisissez un nom et copiez le token obtenu (<code>TELEGRAM_BOT_TOKEN</code>).
+              </li>
+              <li>
+                Démarrez une discussion avec votre nouveau bot (cliquez sur <strong>Démarrer / Start</strong> puis envoyez <code>bonjour</code>), puis ouvrez <code>https://api.telegram.org/botVOTRE_TOKEN/getUpdates</code> dans votre navigateur : le nombre dans <code>&quot;chat&quot;:{`{"id": ...}`}</code> est votre <code>TELEGRAM_CHAT_ID</code>.
+              </li>
+              <li>
+                Dans <strong>Vercel → Settings → Environment Variables</strong>, ajoutez <code>TELEGRAM_BOT_TOKEN</code> et <code>TELEGRAM_CHAT_ID</code>, puis redéployez : chaque message ou photo d&apos;élève arrivera instantanément sur votre Telegram.
+              </li>
+            </ol>
+          </details>
+        )}
       </div>
 
       {/* Filtres */}

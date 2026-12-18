@@ -8,7 +8,7 @@ function message(error) {
     return "Votre compte est en attente d'approbation par l'administrateur. Veuillez patienter ou vous connecter avec un compte validé.";
   }
   if (msg.includes("Could not find the function") || error.code === "PGRST202") {
-    return "Mise à jour de la base de données requise : veuillez exécuter la migration SQL (20261118000000_whatsapp_reset_and_access_fix.sql) dans le SQL Editor de Supabase.";
+    return "Mise à jour de la base de données requise : veuillez exécuter la migration SQL (20261218000000_trial_access_auto_expiry.sql) dans le SQL Editor de Supabase.";
   }
   if (msg.includes("User already registered") || msg.includes("already exists")) {
     return "Cette adresse e-mail est déjà associée à un compte.";
@@ -111,12 +111,21 @@ export const authApi = {
   async fetchProfileForUser(supabaseUser) {
     if (!supabaseUser) throw new Error("Session expirée. Connectez-vous de nouveau.");
 
-    // Query profiles with maybeSingle() to prevent unhandled rejection on race conditions
+    // Query profiles (including trial columns when migrated; safe fallback if not yet migrated)
     let { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("id, full_name, email, role, status, approved_at, revoked_at, created_at, updated_at")
+      .select("id, full_name, email, role, status, approved_at, revoked_at, trial_started_at, trial_expires_at, trial_days, created_at, updated_at")
       .eq("id", supabaseUser.id)
       .maybeSingle();
+
+    if (profileError && String(profileError.message || "").includes("trial_")) {
+      const fallback = await supabase
+        .from("profiles")
+        .select("id, full_name, email, role, status, approved_at, revoked_at, created_at, updated_at")
+        .eq("id", supabaseUser.id)
+        .maybeSingle();
+      profile = fallback.data;
+    }
 
     // If profile is missing in the database, automatically self-heal and register request via RPC
     if (!profile) {
@@ -128,14 +137,43 @@ export const authApi = {
       }
     }
 
+    const role = profile?.role || "student";
+    let status = profile?.status || "pending";
+    let revokedAt = profile?.revoked_at || null;
+    const trialExpiresAt = profile?.trial_expires_at || null;
+    const isStaffRole = role === "teacher" || role === "admin";
+
+    // Automatic client + DB revocation when a student's trial deadline has expired
+    if (
+      !isStaffRole &&
+      status === "approved" &&
+      trialExpiresAt &&
+      new Date(trialExpiresAt).getTime() <= Date.now()
+    ) {
+      status = "revoked";
+      revokedAt = revokedAt || trialExpiresAt;
+      // Persist automatic revocation in Supabase (non-blocking)
+      supabase.rpc("sync_my_access_status").catch(() => {});
+    }
+
+    const isTrial =
+      !isStaffRole &&
+      status === "approved" &&
+      Boolean(trialExpiresAt) &&
+      new Date(trialExpiresAt).getTime() > Date.now();
+
     const resolvedUser = {
       id: supabaseUser.id,
       name: profile?.full_name || supabaseUser.user_metadata?.full_name || supabaseUser.email?.split("@")[0] || "Étudiant",
       email: profile?.email || supabaseUser.email,
-      role: profile?.role || "student",
-      status: profile?.status || "pending",
+      role,
+      status,
       approved_at: profile?.approved_at || null,
-      revoked_at: profile?.revoked_at || null,
+      revoked_at: revokedAt,
+      trial_started_at: profile?.trial_started_at || null,
+      trial_expires_at: trialExpiresAt,
+      trial_days: profile?.trial_days || null,
+      is_trial: isTrial,
       created_at: profile?.created_at || supabaseUser.created_at,
       updated_at: profile?.updated_at || supabaseUser.updated_at,
     };
@@ -184,6 +222,13 @@ export const usersApi = {
   deleteAccess: (userId) => rpc("delete_user_access", { p_user_id: userId }),
   quickApproveByEmail: (email) =>
     rpc("quick_approve_by_email", { p_email: (email || "").trim().toLowerCase() }),
+  grantTrial: (userId, days) =>
+    rpc("grant_trial_access", { p_user_id: userId, p_days: Number(days) || 7 }),
+  grantTrialByEmail: (email, days) =>
+    rpc("grant_trial_by_email", {
+      p_email: (email || "").trim().toLowerCase(),
+      p_days: Number(days) || 7,
+    }),
   generateResetCode: (userId) =>
     rpc("admin_generate_reset_code", { p_user_id: userId }),
   setPassword: (userId, newPassword) =>

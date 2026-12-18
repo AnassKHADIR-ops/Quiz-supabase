@@ -55,9 +55,9 @@ export async function verifySupabaseRequestUser(req) {
       return { authenticated: false, user: null, error: "Utilisateur invalide." };
     }
 
-    // 2. Lire le profil (role + status) avec le JWT de l'utilisateur (respecte RLS)
-    const profRes = await fetch(
-      `${url}/rest/v1/profiles?id=eq.${encodeURIComponent(authUser.id)}&select=id,full_name,email,role,status`,
+    // 2. Lire le profil (role + status + trial_expires_at) avec le JWT de l'utilisateur (respecte RLS)
+    let profRes = await fetch(
+      `${url}/rest/v1/profiles?id=eq.${encodeURIComponent(authUser.id)}&select=id,full_name,email,role,status,trial_expires_at`,
       {
         method: "GET",
         headers: {
@@ -68,6 +68,20 @@ export async function verifySupabaseRequestUser(req) {
       }
     );
 
+    if (!profRes.ok) {
+      profRes = await fetch(
+        `${url}/rest/v1/profiles?id=eq.${encodeURIComponent(authUser.id)}&select=id,full_name,email,role,status`,
+        {
+          method: "GET",
+          headers: {
+            apikey: anonKey,
+            Authorization: `Bearer ${token}`,
+            Accept: "application/json",
+          },
+        }
+      );
+    }
+
     let profile = null;
     if (profRes.ok) {
       const rows = await profRes.json();
@@ -75,9 +89,14 @@ export async function verifySupabaseRequestUser(req) {
     }
 
     const role = profile?.role || "student";
-    const status = profile?.status || "pending";
+    const trialExpiresAt = profile?.trial_expires_at || null;
     const isStaff = role === "teacher" || role === "admin";
-    const canUseAi = isStaff || status === "approved";
+    const trialExpired =
+      !isStaff &&
+      Boolean(trialExpiresAt) &&
+      new Date(trialExpiresAt).getTime() <= Date.now();
+    const status = trialExpired && profile?.status === "approved" ? "revoked" : (profile?.status || "pending");
+    const canUseAi = isStaff || (status === "approved" && !trialExpired);
 
     return {
       authenticated: true,

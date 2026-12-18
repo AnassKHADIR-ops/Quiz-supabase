@@ -3,15 +3,11 @@ import { usersApi } from "../api.js";
 import {
   Users,
   UserCheck,
-  UserX,
   UserMinus,
   Clock,
   ShieldCheck,
-  ShieldAlert,
-  RotateCcw,
   AlertTriangle,
   RefreshCw,
-  Trash,
   Inbox,
   Mail,
   KeyRound,
@@ -20,19 +16,19 @@ import {
   X,
   Eye,
   EyeOff,
-  Phone
+  Phone,
 } from "./Icon.jsx";
 import AdminEmailModal from "./AdminEmailModal.jsx";
 import { WhatsAppIcon } from "./WhatsAppContactButton.jsx";
 import { openGmailDirectly, EMAIL_TEMPLATES } from "../utils/emailTemplates.js";
 
-const CACHE_KEY = "ak_cached_admin_users";
+const CACHE_KEY = "ak_cached_admin_active_users_v2";
+const TRIAL_PRESET_DAYS = [2, 3, 5, 7, 14, 30];
 
 function formatWhatsAppPhone(phone) {
   if (!phone) return "";
   let digits = String(phone).replace(/[^0-9]/g, "");
   if (!digits) return "";
-  // Convert Moroccan local format 06.../07... to 2126.../2127...
   if (digits.startsWith("0") && digits.length === 10) {
     digits = "212" + digits.slice(1);
   }
@@ -42,7 +38,6 @@ function formatWhatsAppPhone(phone) {
 function buildStudentWhatsAppUrl(phone, text) {
   const digits = formatWhatsAppPhone(phone);
   const encoded = encodeURIComponent(text);
-  // If we have the student's phone, open their chat directly; otherwise open WhatsApp contact picker with prefilled text
   return digits ? `https://wa.me/${digits}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
 }
 
@@ -64,32 +59,87 @@ function getCachedUsers() {
 
 function setCachedUsers(list) {
   try {
-    if (Array.isArray(list) && list.length > 0) {
+    if (Array.isArray(list)) {
       sessionStorage.setItem(CACHE_KEY, JSON.stringify(list));
     }
   } catch {}
 }
 
-export default function UserAccessManager({ onPendingCountChange }) {
+function isStaffRole(u) {
+  return u?.role === "teacher" || u?.role === "admin";
+}
+
+function isTrialActive(u, nowMs = Date.now()) {
+  if (!u || isStaffRole(u) || u.status !== "approved") return false;
+  if (!u.trial_expires_at) return false;
+  return new Date(u.trial_expires_at).getTime() > nowMs;
+}
+
+function isActiveAccessUser(u, nowMs = Date.now()) {
+  if (!u) return false;
+  if (isStaffRole(u)) return true;
+  if (u.status !== "approved") return false;
+  if (u.trial_expires_at && new Date(u.trial_expires_at).getTime() <= nowMs) {
+    return false;
+  }
+  return true;
+}
+
+function formatTrialCountdown(expiresAt) {
+  if (!expiresAt) return null;
+  const diffMs = new Date(expiresAt).getTime() - Date.now();
+  if (diffMs <= 0) return { label: "Expiré", urgent: true, expired: true };
+  const totalMinutes = Math.ceil(diffMs / 60_000);
+  const days = Math.floor(totalMinutes / (60 * 24));
+  const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
+  const mins = totalMinutes % 60;
+
+  if (days >= 1) {
+    return {
+      label: hours > 0 ? `${days}j ${hours}h restants` : `${days} jour${days > 1 ? "s" : ""} restant${days > 1 ? "s" : ""}`,
+      urgent: days <= 1,
+      expired: false,
+    };
+  }
+  if (hours >= 1) {
+    return {
+      label: mins > 0 ? `${hours}h ${mins}m restantes` : `${hours}h restantes`,
+      urgent: true,
+      expired: false,
+    };
+  }
+  return { label: `${Math.max(1, mins)} min restantes`, urgent: true, expired: false };
+}
+
+export default function UserAccessManager({ onTrialCountChange }) {
   const [users, setUsers] = useState(() => getCachedUsers());
   const [loading, setLoading] = useState(() => getCachedUsers().length === 0);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("all"); // "all" | "pending" | "reset" | "approved" | "rejected" | "revoked"
+  const [filter, setFilter] = useState("all"); // "all" | "approved" | "trial" | "reset"
   const [actionId, setActionId] = useState(null);
   const [feedback, setFeedback] = useState(null);
   const [emailModalUser, setEmailModalUser] = useState(null);
   const [emailTemplateId, setEmailTemplateId] = useState("adhesion");
 
-  // Validation Rapide par Email (suite à un message WhatsApp reçu)
+  // Activation rapide par Email (Accès définitif OU Essai limité)
   const [quickEmail, setQuickEmail] = useState("");
+  const [quickMode, setQuickMode] = useState("approved"); // "approved" | "trial"
+  const [quickDays, setQuickDays] = useState(7);
   const [quickApproving, setQuickApproving] = useState(false);
+
+  // Modale de transfert / durée d'essai (pour basculer un étudiant validé -> essai ou prolonger un essai)
+  const [trialModal, setTrialModal] = useState({
+    user: null,
+    days: 7,
+    saving: false,
+  });
 
   // Modale Gestion Mot de passe & Code WhatsApp
   const [passwordModal, setPasswordModal] = useState({
     user: null,
-    tab: "code", // "code" | "direct"
+    tab: "code",
     code: "",
     expiresAt: null,
     generatingCode: false,
@@ -124,27 +174,30 @@ export default function UserAccessManager({ onPendingCountChange }) {
     });
   };
 
-  const fetchUsers = useCallback(async (showSpinner = false) => {
-    try {
-      if (showSpinner) {
-        setRefreshing(true);
+  const fetchUsers = useCallback(
+    async (showSpinner = false) => {
+      try {
+        if (showSpinner) setRefreshing(true);
+        setError("");
+        const list = await usersApi.list();
+        if (Array.isArray(list)) {
+          const nowMs = Date.now();
+          // Garder UNIQUEMENT les comptes ayant actuellement accès (staff + validés + essais en cours)
+          const activeOnly = list.filter((u) => isActiveAccessUser(u, nowMs));
+          updateUsersList(activeOnly);
+          const trialsCount = activeOnly.filter((u) => isTrialActive(u, nowMs)).length;
+          onTrialCountChange?.(trialsCount);
+        }
+      } catch (err) {
+        console.warn("[UserAccessManager] fetchUsers warning:", err.message);
+        setError(err.message);
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
       }
-      setError("");
-      const list = await usersApi.list();
-      if (Array.isArray(list)) {
-        updateUsersList(list);
-        const pending = list.filter((u) => u.status === "pending").length;
-        if (onPendingCountChange) onPendingCountChange(pending);
-      }
-    } catch (err) {
-      // If we already have users from cache, do NOT blank out the screen!
-      console.warn("[UserAccessManager] fetchUsers warning:", err.message);
-      setError(err.message);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [onPendingCountChange, updateUsersList]);
+    },
+    [onTrialCountChange, updateUsersList]
+  );
 
   useEffect(() => {
     let isMounted = true;
@@ -156,7 +209,6 @@ export default function UserAccessManager({ onPendingCountChange }) {
       }
     });
 
-    // Auto-refresh when Pr. Khadir returns from WhatsApp to the dashboard tab
     const handleFocus = () => {
       if (document.visibilityState === "visible") {
         fetchUsers(false);
@@ -177,8 +229,8 @@ export default function UserAccessManager({ onPendingCountChange }) {
     setTimeout(() => setFeedback(null), 5000);
   };
 
-  // Validation Rapide par Email (1 clic depuis un message WhatsApp)
-  const handleQuickApproveByEmail = async (e) => {
+  // Activation rapide par e-mail (Définitif OU Essai temporaire avec révocation automatique)
+  const handleQuickActivateByEmail = async (e) => {
     e.preventDefault();
     const clean = quickEmail.trim().toLowerCase();
     if (!clean) {
@@ -187,8 +239,17 @@ export default function UserAccessManager({ onPendingCountChange }) {
     }
     setQuickApproving(true);
     try {
-      const approved = await usersApi.quickApproveByEmail(clean);
-      notify(`Accès validé avec succès pour ${approved?.full_name || clean} !`);
+      if (quickMode === "trial") {
+        const days = Math.max(1, Math.min(365, parseInt(quickDays, 10) || 7));
+        const res = await usersApi.grantTrialByEmail(clean, days);
+        notify(
+          `Essai de ${days} jour${days > 1 ? "s" : ""} activé pour ${res?.full_name || clean} (révocation automatique à l'échéance).`
+        );
+        setFilter("trial");
+      } else {
+        const approved = await usersApi.quickApproveByEmail(clean);
+        notify(`Accès définitif validé avec succès pour ${approved?.full_name || clean} !`);
+      }
       setQuickEmail("");
       await fetchUsers(false);
     } catch (err) {
@@ -198,12 +259,116 @@ export default function UserAccessManager({ onPendingCountChange }) {
     }
   };
 
-  // Ouvrir la modale de réinitialisation de mot de passe pour un étudiant
+  // Ouvrir la modale « Passer en essai / Modifier durée d'essai »
+  const handleOpenTrialModal = (user) => {
+    setTrialModal({
+      user,
+      days: Number(user.trial_days) > 0 ? Number(user.trial_days) : 7,
+      saving: false,
+    });
+  };
+
+  const handleCloseTrialModal = () => {
+    setTrialModal((prev) => ({ ...prev, user: null, saving: false }));
+  };
+
+  const handleConfirmTrial = async (e) => {
+    e?.preventDefault();
+    const target = trialModal.user;
+    if (!target) return;
+    const days = Math.max(1, Math.min(365, parseInt(trialModal.days, 10) || 7));
+    setTrialModal((prev) => ({ ...prev, saving: true }));
+    try {
+      const updated = await usersApi.grantTrial(target.id, days);
+      updateUsersList((prev) => {
+        const next = prev.map((u) =>
+          u.id === target.id
+            ? {
+                ...u,
+                status: "approved",
+                trial_started_at: updated?.trial_started_at || new Date().toISOString(),
+                trial_expires_at:
+                  updated?.trial_expires_at ||
+                  new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString(),
+                trial_days: days,
+                is_trial: true,
+              }
+            : u
+        );
+        onTrialCountChange?.(next.filter((u) => isTrialActive(u)).length);
+        return next;
+      });
+      notify(
+        `${target.full_name || target.email} a été transféré(e) en essai pour ${days} jour${days > 1 ? "s" : ""} (révocation auto à la fin).`
+      );
+      handleCloseTrialModal();
+    } catch (err) {
+      notify(err.message, "error");
+      setTrialModal((prev) => ({ ...prev, saving: false }));
+    }
+  };
+
+  // Valider définitivement un étudiant en essai (une fois le paiement effectué)
+  const handlePromotePermanent = async (user) => {
+    setActionId(user.id);
+    try {
+      const res = await usersApi.approve(user.id);
+      updateUsersList((prev) => {
+        const next = prev.map((u) =>
+          u.id === user.id
+            ? {
+                ...u,
+                status: "approved",
+                approved_at: res?.approved_at || new Date().toISOString(),
+                revoked_at: null,
+                trial_started_at: null,
+                trial_expires_at: null,
+                trial_days: null,
+                is_trial: false,
+              }
+            : u
+        );
+        onTrialCountChange?.(next.filter((u) => isTrialActive(u)).length);
+        return next;
+      });
+      notify(`Accès définitif validé pour ${user.full_name || user.email} !`);
+    } catch (err) {
+      notify(err.message, "error");
+    } finally {
+      setActionId(null);
+    }
+  };
+
+  // Révoquer immédiatement l'accès (l'étudiant disparaît aussitôt de la liste active)
+  const handleRevoke = async (user) => {
+    if (
+      !window.confirm(
+        `Révoquer immédiatement l'accès de "${user.full_name || user.email}" ? L'étudiant perdra l'accès à la plateforme privée.`
+      )
+    )
+      return;
+    setActionId(user.id);
+    try {
+      await usersApi.revoke(user.id);
+      updateUsersList((prev) => {
+        const next = prev.filter((u) => u.id !== user.id);
+        onTrialCountChange?.(next.filter((u) => isTrialActive(u)).length);
+        return next;
+      });
+      notify(`Accès révoqué pour ${user.full_name || user.email}.`, "warning");
+    } catch (err) {
+      notify(err.message, "error");
+    } finally {
+      setActionId(null);
+    }
+  };
+
+  // Modale mot de passe
   const handleOpenPasswordModal = (user) => {
     const suggestedPass = `Maths${Math.floor(1000 + Math.random() * 9000)}!`;
     setPasswordModal({
       user,
-      tab: user.reset_code ? "code" : "code",
+      tab: "code",
       code: user.reset_code || "",
       expiresAt: user.reset_expires_at || null,
       generatingCode: false,
@@ -260,10 +425,10 @@ export default function UserAccessManager({ onPendingCountChange }) {
     const text =
       `Bonjour ${studentName},\n\n` +
       `Voici votre code de validation sécurisé pour réinitialiser votre mot de passe sur la plateforme (quiz.anasskhadir.com) :\n\n` +
-      `🔐 Code à 6 chiffres : ${code}\n` +
-      `📧 Email : ${user.email}\n` +
-      `⏳ Validité : 30 minutes (usage unique)\n\n` +
-      `👉 Cliquez ici puis allez sur l'étape "2. J'ai reçu le code" :\n${resetLink}\n\n` +
+      `Code à 6 chiffres : ${code}\n` +
+      `Email : ${user.email}\n` +
+      `Validité : 30 minutes (usage unique)\n\n` +
+      `Cliquez ici puis allez sur l'étape "2. J'ai reçu le code" :\n${resetLink}\n\n` +
       `Pr. Anass Khadir`;
     window.open(buildStudentWhatsAppUrl(user.phone, text), "_blank", "noopener,noreferrer");
   };
@@ -285,9 +450,9 @@ export default function UserAccessManager({ onPendingCountChange }) {
         const text =
           `Bonjour ${studentName},\n\n` +
           `Votre mot de passe pour la plateforme de Mathématiques (quiz.anasskhadir.com) a été réinitialisé par Pr. Anass Khadir :\n\n` +
-          `📧 Email : ${target.email}\n` +
-          `🔑 Nouveau mot de passe : ${pass}\n` +
-          `🌐 Connexion : https://quiz.anasskhadir.com/login\n\n` +
+          `Email : ${target.email}\n` +
+          `Nouveau mot de passe : ${pass}\n` +
+          `Connexion : https://quiz.anasskhadir.com/login\n\n` +
           `Bonne continuation dans vos révisions !`;
         window.open(buildStudentWhatsAppUrl(target.phone, text), "_blank", "noopener,noreferrer");
       }
@@ -299,132 +464,28 @@ export default function UserAccessManager({ onPendingCountChange }) {
     }
   };
 
-  const handleApprove = async (user) => {
-    setActionId(user.id);
-    try {
-      const res = await usersApi.approve(user.id);
-      updateUsersList((prev) =>
-        prev.map((u) =>
-          u.id === user.id
-            ? { ...u, status: "approved", approved_at: res.approved_at || new Date().toISOString(), revoked_at: null }
-            : u
-        )
-      );
-      notify(`Accès validé avec succès pour ${user.full_name || user.email}.`);
-      if (onPendingCountChange) {
-        const count = users.filter((u) => u.id !== user.id && u.status === "pending").length;
-        onPendingCountChange(count);
-      }
-    } catch (err) {
-      notify(err.message, "error");
-    } finally {
-      setActionId(null);
-    }
-  };
+  // Listes actives uniquement (aucun étudiant en attente / refusé / révoqué)
+  const activeUsers = useMemo(() => users.filter((u) => isActiveAccessUser(u)), [users]);
+  const trialUsers = useMemo(() => activeUsers.filter((u) => isTrialActive(u)), [activeUsers]);
+  const permanentUsers = useMemo(
+    () => activeUsers.filter((u) => !isTrialActive(u)),
+    [activeUsers]
+  );
+  const resetUsers = useMemo(() => activeUsers.filter((u) => Boolean(u.reset_code)), [activeUsers]);
 
-  const handleReject = async (user) => {
-    if (!window.confirm(`Refuser la demande d'accès de "${user.full_name || user.email}" ?`)) return;
-    setActionId(user.id);
-    try {
-      await usersApi.reject(user.id);
-      updateUsersList((prev) =>
-        prev.map((u) => (u.id === user.id ? { ...u, status: "rejected" } : u))
-      );
-      notify(`Demande d'accès refusée pour ${user.full_name || user.email}.`, "warning");
-      if (onPendingCountChange) {
-        const count = users.filter((u) => u.id !== user.id && u.status === "pending").length;
-        onPendingCountChange(count);
-      }
-    } catch (err) {
-      notify(err.message, "error");
-    } finally {
-      setActionId(null);
-    }
-  };
-
-  const handleRevoke = async (user) => {
-    if (
-      !window.confirm(
-        `Révoquer immédiatement l'accès de "${user.full_name || user.email}" ? L'utilisateur perdra immédiatement l'accès à la plateforme privée.`
-      )
-    )
-      return;
-    setActionId(user.id);
-    try {
-      const res = await usersApi.revoke(user.id);
-      updateUsersList((prev) =>
-        prev.map((u) =>
-          u.id === user.id
-            ? { ...u, status: "revoked", revoked_at: res.revoked_at || new Date().toISOString() }
-            : u
-        )
-      );
-      notify(`Accès révoqué pour ${user.full_name || user.email}.`, "warning");
-    } catch (err) {
-      notify(err.message, "error");
-    } finally {
-      setActionId(null);
-    }
-  };
-
-  const handleRestore = async (user) => {
-    setActionId(user.id);
-    try {
-      const res = await usersApi.restore(user.id);
-      updateUsersList((prev) =>
-        prev.map((u) =>
-          u.id === user.id
-            ? { ...u, status: "approved", approved_at: res.approved_at || new Date().toISOString(), revoked_at: null }
-            : u
-        )
-      );
-      notify(`Accès rétabli avec succès pour ${user.full_name || user.email}.`);
-    } catch (err) {
-      notify(err.message, "error");
-    } finally {
-      setActionId(null);
-    }
-  };
-
-  const handleDelete = async (user) => {
-    if (
-      !window.confirm(
-        `Supprimer définitivement le compte de "${user.full_name || user.email}" ? Cette action est irréversible.`
-      )
-    )
-      return;
-    setActionId(user.id);
-    try {
-      await usersApi.deleteAccess(user.id);
-      updateUsersList((prev) => prev.filter((u) => u.id !== user.id));
-      notify(`Compte de ${user.full_name || user.email} supprimé.`);
-      if (onPendingCountChange) {
-        const count = users.filter((u) => u.id !== user.id && u.status === "pending").length;
-        onPendingCountChange(count);
-      }
-    } catch (err) {
-      notify(err.message, "error");
-    } finally {
-      setActionId(null);
-    }
-  };
-
-  // Counts
-  const pendingUsers = useMemo(() => users.filter((u) => u.status === "pending"), [users]);
-  const resetUsers = useMemo(() => users.filter((u) => Boolean(u.reset_code)), [users]);
-  const approvedUsers = useMemo(() => users.filter((u) => u.status === "approved"), [users]);
-  const rejectedUsers = useMemo(() => users.filter((u) => u.status === "rejected"), [users]);
-  const revokedUsers = useMemo(() => users.filter((u) => u.status === "revoked"), [users]);
-
-  // Filtered List
   const filteredUsers = useMemo(() => {
-    return users.filter((u) => {
+    return activeUsers.filter((u) => {
       const matchFilter =
         filter === "all"
           ? true
+          : filter === "trial"
+          ? isTrialActive(u)
+          : filter === "approved"
+          ? !isTrialActive(u)
           : filter === "reset"
           ? Boolean(u.reset_code)
-          : u.status === filter;
+          : true;
+
       const q = search.trim().toLowerCase();
       const matchSearch =
         !q ||
@@ -433,7 +494,7 @@ export default function UserAccessManager({ onPendingCountChange }) {
         String(u.phone || "").toLowerCase().includes(q);
       return matchFilter && matchSearch;
     });
-  }, [users, filter, search]);
+  }, [activeUsers, filter, search]);
 
   const formatDate = (dateStr) => {
     if (!dateStr) return null;
@@ -450,6 +511,11 @@ export default function UserAccessManager({ onPendingCountChange }) {
     }
   };
 
+  const previewTrialEndDate = useMemo(() => {
+    const days = Math.max(1, Math.min(365, parseInt(trialModal.days, 10) || 7));
+    return formatDate(new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString());
+  }, [trialModal.days]);
+
   return (
     <div className="user-access-manager">
       {feedback && (
@@ -457,68 +523,140 @@ export default function UserAccessManager({ onPendingCountChange }) {
           className={`management-notice ${feedback.type === "error" ? "error" : feedback.type === "warning" ? "warning" : ""}`}
           style={{
             marginBottom: 16,
-            background: feedback.type === "error" ? "var(--danger-light)" : feedback.type === "warning" ? "var(--warning-light)" : "var(--success-light)",
-            borderColor: feedback.type === "error" ? "var(--danger)" : feedback.type === "warning" ? "var(--warning)" : "var(--success)",
-            color: feedback.type === "error" ? "var(--danger)" : feedback.type === "warning" ? "var(--warning-dark, #b45309)" : "var(--success)",
+            background:
+              feedback.type === "error"
+                ? "var(--danger-light)"
+                : feedback.type === "warning"
+                ? "var(--warning-light)"
+                : "var(--success-light)",
+            borderColor:
+              feedback.type === "error"
+                ? "var(--danger)"
+                : feedback.type === "warning"
+                ? "var(--warning)"
+                : "var(--success)",
+            color:
+              feedback.type === "error"
+                ? "var(--danger)"
+                : feedback.type === "warning"
+                ? "var(--warning-dark, #b45309)"
+                : "var(--success)",
           }}
         >
           {feedback.text}
         </div>
       )}
 
-      {error && <p className="error-msg"><AlertTriangle size={15} /> {error}</p>}
+      {error && (
+        <p className="error-msg">
+          <AlertTriangle size={15} /> {error}
+        </p>
+      )}
 
-      {/* Validation Rapide par Email (WhatsApp) — 1 clic même pour anciens étudiants / comptes orphelins */}
+      {/* Activation Rapide par Email — Accès définitif OU Essai limité avec expiration auto */}
       <form
-        onSubmit={handleQuickApproveByEmail}
+        onSubmit={handleQuickActivateByEmail}
         style={{
           marginBottom: 18,
           padding: "14px 16px",
           borderRadius: 14,
-          background: "linear-gradient(135deg, rgba(37, 211, 102, 0.08) 0%, rgba(18, 140, 126, 0.06) 100%)",
-          border: "1px solid rgba(37, 211, 102, 0.35)",
+          background:
+            quickMode === "trial"
+              ? "linear-gradient(135deg, rgba(245, 158, 11, 0.09) 0%, rgba(217, 119, 6, 0.05) 100%)"
+              : "linear-gradient(135deg, rgba(37, 211, 102, 0.08) 0%, rgba(18, 140, 126, 0.06) 100%)",
+          border:
+            quickMode === "trial"
+              ? "1px solid rgba(217, 119, 6, 0.35)"
+              : "1px solid rgba(37, 211, 102, 0.35)",
           display: "flex",
-          flexWrap: "wrap",
-          alignItems: "center",
-          justifyContent: "space-between",
+          flexDirection: "column",
           gap: 12,
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 220, flex: "1 1 260px" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 10,
+                background:
+                  quickMode === "trial"
+                    ? "linear-gradient(135deg, #f59e0b, #d97706)"
+                    : "linear-gradient(135deg, #25D366, #128C7E)",
+                color: "#fff",
+                display: "grid",
+                placeItems: "center",
+                flexShrink: 0,
+              }}
+            >
+              {quickMode === "trial" ? <Clock size={18} /> : <WhatsAppIcon size={18} />}
+            </div>
+            <div>
+              <div style={{ fontWeight: 800, fontSize: "0.86rem", color: "var(--text)" }}>
+                Activer un étudiant par e-mail (Définitif ou Essai)
+              </div>
+              <div style={{ fontSize: "0.76rem", color: "var(--text-muted)", lineHeight: 1.35 }}>
+                Les comptes non validés ne polluent plus votre liste : collez simplement l&apos;e-mail d&apos;un étudiant pour lui donner accès.
+              </div>
+            </div>
+          </div>
+
           <div
             style={{
-              width: 38,
-              height: 38,
+              display: "inline-flex",
+              padding: 3,
               borderRadius: 10,
-              background: "linear-gradient(135deg, #25D366, #128C7E)",
-              color: "#fff",
-              display: "grid",
-              placeItems: "center",
-              flexShrink: 0,
+              background: "var(--surface)",
+              border: "1px solid var(--border)",
+              gap: 3,
             }}
           >
-            <WhatsAppIcon size={19} />
-          </div>
-          <div>
-            <div style={{ fontWeight: 800, fontSize: "0.86rem", color: "var(--text)" }}>
-              Validation Rapide par E-mail (WhatsApp)
-            </div>
-            <div style={{ fontSize: "0.76rem", color: "var(--text-muted)", lineHeight: 1.35 }}>
-              Collez l'e-mail d'un étudiant (nouveau ou ancien) pour activer son accès en 1 clic
-            </div>
+            <button
+              type="button"
+              onClick={() => setQuickMode("approved")}
+              style={{
+                padding: "5px 11px",
+                borderRadius: 7,
+                border: "none",
+                fontSize: "0.76rem",
+                fontWeight: 700,
+                cursor: "pointer",
+                background: quickMode === "approved" ? "var(--success)" : "transparent",
+                color: quickMode === "approved" ? "#fff" : "var(--text-muted)",
+              }}
+            >
+              Accès définitif
+            </button>
+            <button
+              type="button"
+              onClick={() => setQuickMode("trial")}
+              style={{
+                padding: "5px 11px",
+                borderRadius: 7,
+                border: "none",
+                fontSize: "0.76rem",
+                fontWeight: 700,
+                cursor: "pointer",
+                background: quickMode === "trial" ? "#d97706" : "transparent",
+                color: quickMode === "trial" ? "#fff" : "var(--text-muted)",
+              }}
+            >
+              Essai limité
+            </button>
           </div>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 8, flex: "1 1 300px", maxWidth: 460 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <input
             type="email"
-            placeholder="ex: anas.elmerkhi@gmail.com"
+            placeholder="ex: etudiant@gmail.com"
             value={quickEmail}
             onChange={(e) => setQuickEmail(e.target.value)}
             required
             style={{
-              flex: 1,
-              minWidth: 180,
+              flex: "1 1 230px",
+              minWidth: 190,
               padding: "9px 12px",
               borderRadius: 10,
               border: "1px solid var(--border)",
@@ -527,80 +665,147 @@ export default function UserAccessManager({ onPendingCountChange }) {
               fontSize: "0.85rem",
             }}
           />
+
+          {quickMode === "trial" && (
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <label
+                htmlFor="quick-trial-days"
+                style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--text-muted)", whiteSpace: "nowrap" }}
+              >
+                Durée :
+              </label>
+              <input
+                id="quick-trial-days"
+                type="number"
+                min={1}
+                max={365}
+                value={quickDays}
+                onChange={(e) => setQuickDays(e.target.value)}
+                style={{
+                  width: 68,
+                  padding: "8px 8px",
+                  borderRadius: 9,
+                  border: "1px solid rgba(217, 119, 6, 0.45)",
+                  background: "var(--surface)",
+                  color: "var(--text)",
+                  fontSize: "0.85rem",
+                  fontWeight: 700,
+                  textAlign: "center",
+                }}
+              />
+              <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "var(--text-muted)" }}>
+                jour{Number(quickDays) > 1 ? "s" : ""}
+              </span>
+            </div>
+          )}
+
           <button
             type="submit"
             disabled={quickApproving}
-            className="btn btn-success btn-sm"
-            style={{ padding: "9px 14px", fontWeight: 700, whiteSpace: "nowrap" }}
+            className={`btn btn-sm ${quickMode === "trial" ? "btn-primary" : "btn-success"}`}
+            style={{
+              padding: "9px 14px",
+              fontWeight: 700,
+              whiteSpace: "nowrap",
+              background: quickMode === "trial" ? "#d97706" : undefined,
+              borderColor: quickMode === "trial" ? "#d97706" : undefined,
+            }}
           >
             {quickApproving ? (
               <>
                 <span className="spinner" style={{ width: 13, height: 13, borderWidth: 2, borderTopColor: "white" }} />
-                Validation…
+                Activation…
+              </>
+            ) : quickMode === "trial" ? (
+              <>
+                <Clock size={14} /> Accorder essai ({Math.max(1, parseInt(quickDays, 10) || 7)}j)
               </>
             ) : (
               <>
-                <Check size={14} /> Valider l'accès
+                <Check size={14} /> Valider définitivement
               </>
             )}
           </button>
         </div>
       </form>
 
-      {/* Summary Cards */}
-      <div className="user-mgmt-stats">
-        <div className="user-stat-card" style={{ cursor: "pointer" }} onClick={() => setFilter("pending")}>
-          <div className="user-stat-icon pending">
-            <Clock size={22} />
-          </div>
-          <div className="user-stat-info">
-            <div className="stat-num">{pendingUsers.length}</div>
-            <div className="stat-title">En attente</div>
-          </div>
-        </div>
-
-        <div className="user-stat-card" style={{ cursor: "pointer" }} onClick={() => setFilter("approved")}>
+      {/* Cartes de synthèse : uniquement les comptes ayant accès */}
+      <div className="user-mgmt-stats" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))" }}>
+        <div
+          className="user-stat-card"
+          style={{
+            cursor: "pointer",
+            borderColor: filter === "approved" ? "var(--success)" : undefined,
+          }}
+          onClick={() => setFilter("approved")}
+        >
           <div className="user-stat-icon approved">
             <UserCheck size={22} />
           </div>
           <div className="user-stat-info">
-            <div className="stat-num">{approvedUsers.length}</div>
-            <div className="stat-title">Autorisés</div>
+            <div className="stat-num">{permanentUsers.length}</div>
+            <div className="stat-title">Accès validés (Définitif)</div>
           </div>
         </div>
 
-        <div className="user-stat-card" style={{ cursor: "pointer" }} onClick={() => setFilter("rejected")}>
-          <div className="user-stat-icon rejected">
-            <UserX size={22} />
+        <div
+          className="user-stat-card"
+          style={{
+            cursor: "pointer",
+            borderColor: filter === "trial" ? "#d97706" : undefined,
+          }}
+          onClick={() => setFilter("trial")}
+        >
+          <div className="user-stat-icon pending">
+            <Clock size={22} />
           </div>
           <div className="user-stat-info">
-            <div className="stat-num">{rejectedUsers.length}</div>
-            <div className="stat-title">Refusés</div>
+            <div className="stat-num">{trialUsers.length}</div>
+            <div className="stat-title">Étudiants en essai</div>
           </div>
         </div>
 
-        <div className="user-stat-card" style={{ cursor: "pointer" }} onClick={() => setFilter("revoked")}>
-          <div className="user-stat-icon" style={{ background: "rgba(239, 68, 68, 0.12)", color: "var(--danger)" }}>
-            <ShieldAlert size={22} />
-          </div>
-          <div className="user-stat-info">
-            <div className="stat-num">{revokedUsers.length}</div>
-            <div className="stat-title">Révoqués</div>
-          </div>
-        </div>
-
-        <div className="user-stat-card" style={{ cursor: "pointer" }} onClick={() => setFilter("all")}>
+        <div
+          className="user-stat-card"
+          style={{
+            cursor: "pointer",
+            borderColor: filter === "all" ? "var(--primary)" : undefined,
+          }}
+          onClick={() => setFilter("all")}
+        >
           <div className="user-stat-icon total">
             <Users size={22} />
           </div>
           <div className="user-stat-info">
-            <div className="stat-num">{users.length}</div>
-            <div className="stat-title">Total Inscrits</div>
+            <div className="stat-num">{activeUsers.length}</div>
+            <div className="stat-title">Total ayant accès</div>
           </div>
         </div>
       </div>
 
-      {/* Banner for active WhatsApp Password Reset requests */}
+      {/* Bannière dédiée lorsque la rubrique « Étudiants en essai » est sélectionnée */}
+      {filter === "trial" && (
+        <div
+          className="pending-banner"
+          style={{
+            marginBottom: 14,
+            background: "rgba(245, 158, 11, 0.08)",
+            borderColor: "rgba(217, 119, 6, 0.35)",
+          }}
+        >
+          <div className="pending-banner-text">
+            <Clock size={20} style={{ color: "#d97706", flexShrink: 0 }} />
+            <div>
+              <strong>Rubrique Étudiants en essai — Révocation 100 % automatique</strong>
+              <div style={{ fontSize: "0.82rem", color: "var(--text-muted)", marginTop: 2 }}>
+                Dès que le délai d&apos;essai d&apos;un étudiant arrive à expiration, son accès est automatiquement révoqué sans aucune action manuelle de votre part. S&apos;il règle son inscription, cliquez sur « Valider définitivement ».
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bannière demandes de réinitialisation MDP (uniquement pour comptes actifs) */}
       {resetUsers.length > 0 && filter !== "reset" && (
         <div
           className="pending-banner"
@@ -617,7 +822,7 @@ export default function UserAccessManager({ onPendingCountChange }) {
                 {resetUsers.length} demande{resetUsers.length > 1 ? "s" : ""} de réinitialisation de mot de passe active{resetUsers.length > 1 ? "s" : ""}
               </strong>
               <div style={{ fontSize: "0.82rem", color: "var(--text-muted)", marginTop: 2 }}>
-                Un code à 6 chiffres attend d'être transmis par WhatsApp après vérification de l'identité de l'étudiant.
+                Un code à 6 chiffres attend d&apos;être transmis par WhatsApp à l&apos;étudiant.
               </div>
             </div>
           </div>
@@ -631,33 +836,12 @@ export default function UserAccessManager({ onPendingCountChange }) {
         </div>
       )}
 
-      {/* Banner for pending requests */}
-      {pendingUsers.length > 0 && filter !== "pending" && (
-        <div className="pending-banner">
-          <div className="pending-banner-text">
-            <Clock size={20} style={{ color: "var(--warning)" }} />
-            <div>
-              <strong>{pendingUsers.length} demande{pendingUsers.length > 1 ? "s" : ""} d'inscription en attente</strong>
-              <div style={{ fontSize: "0.82rem", color: "var(--text-muted)", marginTop: 2 }}>
-                Des personnes attendent votre approbation pour accéder à la plateforme privée.
-              </div>
-            </div>
-          </div>
-          <button
-            className="btn btn-primary btn-sm"
-            onClick={() => setFilter("pending")}
-          >
-            Examiner les demandes ({pendingUsers.length}) →
-          </button>
-        </div>
-      )}
-
-      {/* Search Bar + Filter Pills */}
+      {/* Barre de recherche + Onglets de filtrage (uniquement comptes actifs) */}
       <div className="user-search-bar">
         <input
           type="text"
           className="user-search-input"
-          placeholder="Rechercher un utilisateur par nom, email ou téléphone…"
+          placeholder="Rechercher un étudiant ayant accès par nom, email ou téléphone…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -667,47 +851,44 @@ export default function UserAccessManager({ onPendingCountChange }) {
             className={`user-filter-pill ${filter === "all" ? "active" : ""}`}
             onClick={() => setFilter("all")}
           >
-            Tous <span className="pill-count">{users.length}</span>
+            Tous actifs <span className="pill-count">{activeUsers.length}</span>
           </button>
           <button
-            className={`user-filter-pill ${filter === "pending" ? "active" : ""}`}
-            onClick={() => setFilter("pending")}
+            className={`user-filter-pill ${filter === "approved" ? "active" : ""}`}
+            onClick={() => setFilter("approved")}
           >
-            En attente <span className="pill-count">{pendingUsers.length}</span>
+            Validés <span className="pill-count">{permanentUsers.length}</span>
+          </button>
+          <button
+            className={`user-filter-pill ${filter === "trial" ? "active" : ""}`}
+            onClick={() => setFilter("trial")}
+            style={
+              filter === "trial"
+                ? { background: "#d97706", borderColor: "#d97706", color: "#fff" }
+                : { borderColor: "rgba(217,119,6,0.4)", color: "#b45309" }
+            }
+          >
+            En essai <span className="pill-count">{trialUsers.length}</span>
           </button>
           {resetUsers.length > 0 && (
             <button
               className={`user-filter-pill ${filter === "reset" ? "active" : ""}`}
               onClick={() => setFilter("reset")}
-              style={filter === "reset" ? { background: "#7c3aed", borderColor: "#7c3aed", color: "#fff" } : { borderColor: "rgba(124,58,237,0.4)", color: "#7c3aed" }}
+              style={
+                filter === "reset"
+                  ? { background: "#7c3aed", borderColor: "#7c3aed", color: "#fff" }
+                  : { borderColor: "rgba(124,58,237,0.4)", color: "#7c3aed" }
+              }
             >
               Mots de passe <span className="pill-count">{resetUsers.length}</span>
             </button>
           )}
-          <button
-            className={`user-filter-pill ${filter === "approved" ? "active" : ""}`}
-            onClick={() => setFilter("approved")}
-          >
-            Autorisés <span className="pill-count">{approvedUsers.length}</span>
-          </button>
-          <button
-            className={`user-filter-pill ${filter === "rejected" ? "active" : ""}`}
-            onClick={() => setFilter("rejected")}
-          >
-            Refusés <span className="pill-count">{rejectedUsers.length}</span>
-          </button>
-          <button
-            className={`user-filter-pill ${filter === "revoked" ? "active" : ""}`}
-            onClick={() => setFilter("revoked")}
-          >
-            Révoqués <span className="pill-count">{revokedUsers.length}</span>
-          </button>
         </div>
 
         <button
           className="btn btn-secondary btn-sm"
           onClick={() => fetchUsers(true)}
-          title="Actualiser et synchroniser la liste avec Supabase"
+          title="Actualiser la liste et purger les essais expirés"
           disabled={loading || refreshing}
           style={{ display: "inline-flex", alignItems: "center", gap: 5 }}
         >
@@ -716,7 +897,7 @@ export default function UserAccessManager({ onPendingCountChange }) {
         </button>
       </div>
 
-      {/* User list */}
+      {/* Liste des étudiants ayant accès */}
       {loading ? (
         <div style={{ display: "flex", justifyContent: "center", padding: "40px 0" }}>
           <span className="spinner" style={{ width: 28, height: 28, borderWidth: 3 }} />
@@ -724,29 +905,25 @@ export default function UserAccessManager({ onPendingCountChange }) {
       ) : filteredUsers.length === 0 ? (
         <div className="empty-state" style={{ padding: "48px 16px" }}>
           <Inbox size={38} className="empty-state-icon" style={{ color: "var(--text-faint)" }} />
-          <h3>Aucun utilisateur trouvé</h3>
+          <h3>
+            {filter === "trial"
+              ? "Aucun étudiant en période d'essai"
+              : "Aucun étudiant trouvé"}
+          </h3>
           <p>
             {search
               ? "Aucun résultat ne correspond à votre recherche."
-              : filter === "pending"
-              ? "Aucune demande d'inscription en attente."
-              : filter === "approved"
-              ? "Aucun utilisateur autorisé pour le moment."
-              : filter === "rejected"
-              ? "Aucune demande refusée."
-              : filter === "revoked"
-              ? "Aucun accès révoqué."
-              : "Aucun utilisateur dans cette catégorie."}
+              : filter === "trial"
+              ? "Vous pouvez transférer un étudiant déjà validé via « Passer en essai » ou accorder un essai par e-mail ci-dessus."
+              : "Aucun étudiant disposant actuellement d'un accès dans cette catégorie."}
           </p>
         </div>
       ) : (
         <div className="user-cards-grid">
           {filteredUsers.map((u) => {
-            const isPending = u.status === "pending";
-            const isApproved = u.status === "approved";
-            const isRejected = u.status === "rejected";
-            const isRevoked = u.status === "revoked";
-            const isTeacher = u.role === "teacher" || u.role === "admin";
+            const isTeacher = isStaffRole(u);
+            const isTrial = isTrialActive(u);
+            const countdown = isTrial ? formatTrialCountdown(u.trial_expires_at) : null;
             const isBusy = actionId === u.id;
             const fullNameStr = typeof u.full_name === "string" ? u.full_name.trim() : "";
             const emailStr = typeof u.email === "string" ? u.email : "";
@@ -763,7 +940,12 @@ export default function UserAccessManager({ onPendingCountChange }) {
             return (
               <div
                 key={u.id}
-                className={`user-item-card ${isPending ? "pending-highlight" : ""}`}
+                className={`user-item-card ${isTrial ? "pending-highlight" : ""}`}
+                style={
+                  isTrial
+                    ? { borderColor: countdown?.urgent ? "rgba(239, 68, 68, 0.4)" : "rgba(217, 119, 6, 0.35)" }
+                    : undefined
+                }
               >
                 <div className="user-item-meta">
                   <div
@@ -771,50 +953,55 @@ export default function UserAccessManager({ onPendingCountChange }) {
                     style={{
                       background: isTeacher
                         ? "linear-gradient(135deg, var(--primary), #7c3aed)"
-                        : isApproved
-                        ? "var(--success-light)"
-                        : isPending
+                        : isTrial
                         ? "var(--warning-light)"
-                        : "var(--danger-light)",
+                        : "var(--success-light)",
                       color: isTeacher
                         ? "white"
-                        : isApproved
-                        ? "var(--success)"
-                        : isPending
-                        ? "var(--warning)"
-                        : "var(--danger)",
+                        : isTrial
+                        ? "#b45309"
+                        : "var(--success)",
                     }}
                   >
                     {initials}
                   </div>
+
                   <div className="user-item-details">
                     <div className="user-item-name">
-                      <span>{u.full_name || "Utilisateur sans nom"}</span>
+                      <span>{u.full_name || "Étudiant"}</span>
+
                       {isTeacher && (
                         <span className="badge" style={{ background: "var(--primary)", color: "white", fontSize: "0.68rem" }}>
                           Professeur / Admin
                         </span>
                       )}
-                      {isPending && (
-                        <span className="badge badge-warning" style={{ fontSize: "0.68rem" }}>
-                          En attente d'approbation
-                        </span>
-                      )}
-                      {isApproved && !isTeacher && (
+
+                      {!isTeacher && !isTrial && (
                         <span className="badge badge-success" style={{ fontSize: "0.68rem" }}>
-                          Accès autorisé
+                          Accès validé
                         </span>
                       )}
-                      {isRejected && (
-                        <span className="badge badge-danger" style={{ fontSize: "0.68rem" }}>
-                          Demande refusée
-                        </span>
+
+                      {isTrial && (
+                        <>
+                          <span
+                            className="badge"
+                            style={{
+                              background: countdown?.urgent ? "rgba(239, 68, 68, 0.14)" : "rgba(245, 158, 11, 0.18)",
+                              color: countdown?.urgent ? "var(--danger)" : "#b45309",
+                              border: `1px solid ${countdown?.urgent ? "rgba(239, 68, 68, 0.35)" : "rgba(217, 119, 6, 0.38)"}`,
+                              fontSize: "0.68rem",
+                              fontWeight: 800,
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 4,
+                            }}
+                          >
+                            <Clock size={11} /> Essai · {countdown?.label || `${u.trial_days || "?"}j`}
+                          </span>
+                        </>
                       )}
-                      {isRevoked && (
-                        <span className="badge badge-danger" style={{ fontSize: "0.68rem" }}>
-                          Accès révoqué
-                        </span>
-                      )}
+
                       {u.reset_code && !isTeacher && (
                         <span
                           className="badge"
@@ -827,49 +1014,64 @@ export default function UserAccessManager({ onPendingCountChange }) {
                             fontWeight: 800,
                           }}
                         >
-                          🔐 Reset MDP demandé
+                          Reset MDP demandé
                         </span>
                       )}
                     </div>
+
                     <div className="user-item-email" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                       <span>{u.email}</span>
                       {u.phone && (
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: "0.75rem", color: "var(--text-muted)", fontFamily: "'JetBrains Mono', monospace" }}>
+                        <span
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 3,
+                            fontSize: "0.75rem",
+                            color: "var(--text-muted)",
+                            fontFamily: "'JetBrains Mono', monospace",
+                          }}
+                        >
                           <Phone size={11} /> {u.phone}
                         </span>
                       )}
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDirectGmail(u, isPending ? "adhesion" : isRevoked ? "reactivation" : "adhesion");
-                        }}
-                        title={`Ouvrir directement Gmail avec l'offre 500 DH/an pour ${u.email}`}
-                        style={{
-                          background: "rgba(234, 67, 53, 0.08)",
-                          color: "#ea4335",
-                          border: "1px solid rgba(234, 67, 53, 0.25)",
-                          borderRadius: "4px",
-                          padding: "2px 7px",
-                          fontSize: "0.72rem",
-                          fontWeight: 700,
-                          cursor: "pointer",
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 4,
-                          fontFamily: "inherit",
-                        }}
-                      >
-                        <Mail size={11} /> 1-clic Gmail
-                      </button>
+                      {!isTeacher && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDirectGmail(u, "adhesion");
+                          }}
+                          title={`Ouvrir Gmail pour ${u.email}`}
+                          style={{
+                            background: "rgba(234, 67, 53, 0.08)",
+                            color: "#ea4335",
+                            border: "1px solid rgba(234, 67, 53, 0.25)",
+                            borderRadius: "4px",
+                            padding: "2px 7px",
+                            fontSize: "0.72rem",
+                            fontWeight: 700,
+                            cursor: "pointer",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 4,
+                            fontFamily: "inherit",
+                          }}
+                        >
+                          <Mail size={11} /> Gmail
+                        </button>
+                      )}
                     </div>
+
                     <div className="user-item-date" style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
                       <span>Inscrit le {formatDate(u.created_at)}</span>
-                      {u.approved_at && (
+                      {!isTrial && u.approved_at && (
                         <span style={{ color: "var(--success)" }}>• Validé le {formatDate(u.approved_at)}</span>
                       )}
-                      {u.revoked_at && (
-                        <span style={{ color: "var(--danger)" }}>• Révoqué le {formatDate(u.revoked_at)}</span>
+                      {isTrial && u.trial_expires_at && (
+                        <span style={{ color: countdown?.urgent ? "var(--danger)" : "#b45309", fontWeight: 700 }}>
+                          • Révocation auto le {formatDate(u.trial_expires_at)}
+                        </span>
                       )}
                     </div>
 
@@ -955,12 +1157,11 @@ export default function UserAccessManager({ onPendingCountChange }) {
                     </span>
                   ) : (
                     <>
-                      {/* Bouton Mot de passe disponible pour TOUS les étudiants */}
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
                         onClick={() => handleOpenPasswordModal(u)}
-                        title="Générer un code WhatsApp ou réinitialiser le mot de passe de cet étudiant"
+                        title="Générer un code WhatsApp ou réinitialiser le mot de passe"
                         style={{
                           display: "inline-flex",
                           alignItems: "center",
@@ -972,118 +1173,250 @@ export default function UserAccessManager({ onPendingCountChange }) {
                         <KeyRound size={13} /> Mot de passe
                       </button>
 
-                      {isPending ? (
+                      {isTrial ? (
                         <>
                           <button
-                            className="btn btn-sm"
-                            onClick={() => handleOpenEmailModal(u, "adhesion")}
-                            title="Envoyer une proposition d'adhésion (500 DH/an) par Gmail"
-                            style={{
-                              background: "linear-gradient(135deg, #ea4335, #d93025)",
-                              color: "#fff",
-                              borderColor: "#d93025",
-                              fontWeight: 700,
-                              display: "inline-flex",
-                              alignItems: "center",
-                              gap: 6,
-                              boxShadow: "0 2px 8px rgba(234, 67, 53, 0.25)",
-                            }}
-                          >
-                            <Mail size={14} /> Contacter (Gmail)
-                          </button>
-                          <button
+                            type="button"
                             className="btn btn-success btn-sm"
-                            onClick={() => handleApprove(u)}
-                            title="Accepter l'inscription et donner accès"
+                            onClick={() => handlePromotePermanent(u)}
+                            title="L'étudiant a payé : valider son accès définitivement"
                           >
-                            <UserCheck size={14} /> Approuver
+                            <ShieldCheck size={14} /> Valider définitivement
                           </button>
                           <button
-                            className="btn btn-danger btn-sm"
-                            onClick={() => handleReject(u)}
-                            title="Refuser cette demande"
-                          >
-                            <UserX size={14} /> Refuser
-                          </button>
-                        </>
-                      ) : isApproved ? (
-                        <>
-                          <button
+                            type="button"
                             className="btn btn-secondary btn-sm"
-                            onClick={() => handleOpenEmailModal(u, "adhesion")}
-                            title="Envoyer un email via Gmail"
-                            style={{ display: "inline-flex", alignItems: "center", gap: 5 }}
+                            onClick={() => handleOpenTrialModal(u)}
+                            title="Modifier ou prolonger la durée d'essai"
+                            style={{ borderColor: "rgba(217,119,6,0.45)", color: "#b45309" }}
                           >
-                            <Mail size={13} /> Email
-                          </button>
-                          <button
-                            className="btn btn-danger btn-sm"
-                            onClick={() => handleRevoke(u)}
-                            title="Révoquer immédiatement l'accès"
-                          >
-                            <UserMinus size={14} /> Révoquer l'accès
-                          </button>
-                        </>
-                      ) : isRevoked ? (
-                        <>
-                          <button
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => handleOpenEmailModal(u, "reactivation")}
-                            title="Proposer la réactivation pour 500 DH/an via Gmail"
-                            style={{ borderColor: "#ea4335", color: "#ea4335", display: "inline-flex", alignItems: "center", gap: 5 }}
-                          >
-                            <Mail size={13} /> Relancer (Gmail)
-                          </button>
-                          <button
-                            className="btn btn-success btn-sm"
-                            onClick={() => handleRestore(u)}
-                            title="Rétablir l'accès de cet utilisateur"
-                          >
-                            <RotateCcw size={14} /> Rétablir l'accès
-                          </button>
-                          <button
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => handleDelete(u)}
-                            title="Supprimer définitivement"
-                            style={{ color: "var(--danger)" }}
-                          >
-                            <Trash size={14} /> Supprimer
+                            <Clock size={13} /> Durée essai
                           </button>
                         </>
                       ) : (
-                        /* isRejected */
-                        <>
-                          <button
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => handleOpenEmailModal(u, "adhesion")}
-                            title="Envoyer un email d'information ou d'adhésion"
-                            style={{ display: "inline-flex", alignItems: "center", gap: 5 }}
-                          >
-                            <Mail size={13} /> Contacter
-                          </button>
-                          <button
-                            className="btn btn-success btn-sm"
-                            onClick={() => handleApprove(u)}
-                            title="Réexaminer et approuver l'accès"
-                          >
-                            <UserCheck size={14} /> Approuver
-                          </button>
-                          <button
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => handleDelete(u)}
-                            title="Supprimer définitivement"
-                            style={{ color: "var(--danger)" }}
-                          >
-                            <Trash size={14} /> Supprimer
-                          </button>
-                        </>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => handleOpenTrialModal(u)}
+                          title="Transférer cet étudiant vers la rubrique Étudiants en essai avec expiration automatique"
+                          style={{
+                            borderColor: "rgba(217, 119, 6, 0.45)",
+                            color: "#b45309",
+                            background: "rgba(245, 158, 11, 0.08)",
+                            fontWeight: 700,
+                          }}
+                        >
+                          <Clock size={13} /> Passer en essai
+                        </button>
                       )}
+
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => handleOpenEmailModal(u, "adhesion")}
+                        title="Envoyer un email via Gmail"
+                        style={{ display: "inline-flex", alignItems: "center", gap: 5 }}
+                      >
+                        <Mail size={13} /> Email
+                      </button>
+
+                      <button
+                        type="button"
+                        className="btn btn-danger btn-sm"
+                        onClick={() => handleRevoke(u)}
+                        title="Révoquer immédiatement l'accès"
+                      >
+                        <UserMinus size={14} /> Révoquer
+                      </button>
                     </>
                   )}
                 </div>
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Modale Transfert / Durée d'essai à expiration automatique */}
+      {trialModal.user && (
+        <div
+          className="modal-backdrop"
+          onMouseDown={handleCloseTrialModal}
+          style={{ zIndex: 1200, padding: "16px 12px", overflowY: "auto" }}
+        >
+          <form
+            onSubmit={handleConfirmTrial}
+            onMouseDown={(e) => e.stopPropagation()}
+            style={{
+              maxWidth: 460,
+              width: "min(94vw, 460px)",
+              background: "var(--surface)",
+              border: "1px solid var(--border)",
+              borderRadius: 18,
+              boxShadow: "0 24px 60px rgba(0,0,0,0.35)",
+              overflow: "hidden",
+              margin: "auto",
+            }}
+          >
+            <div
+              style={{
+                padding: "18px 20px",
+                background: "linear-gradient(135deg, #d97706 0%, #f59e0b 100%)",
+                color: "white",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 12,
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <div
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: 10,
+                    background: "rgba(255,255,255,0.22)",
+                    display: "grid",
+                    placeItems: "center",
+                  }}
+                >
+                  <Clock size={20} />
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: "1.02rem", fontWeight: 800, color: "white" }}>
+                    Période d&apos;essai automatique
+                  </h3>
+                  <div style={{ fontSize: "0.78rem", opacity: 0.92 }}>
+                    {trialModal.user.full_name || "Étudiant"} · {trialModal.user.email}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleCloseTrialModal}
+                style={{
+                  background: "rgba(255,255,255,0.2)",
+                  border: "none",
+                  borderRadius: "50%",
+                  width: 30,
+                  height: 30,
+                  display: "grid",
+                  placeItems: "center",
+                  color: "white",
+                  cursor: "pointer",
+                }}
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <div style={{ padding: 20, display: "flex", flexDirection: "column", gap: 16 }}>
+              <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--text-muted)", lineHeight: 1.55 }}>
+                Choisissez le nombre de jours d&apos;essai accordés à cet étudiant. À l&apos;échéance exacte, son accès sera{" "}
+                <strong>révoqué automatiquement</strong> sans aucune intervention manuelle.
+              </p>
+
+              {/* Boutons rapides */}
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
+                {TRIAL_PRESET_DAYS.map((d) => {
+                  const active = Number(trialModal.days) === d;
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setTrialModal((prev) => ({ ...prev, days: d }))}
+                      style={{
+                        padding: "7px 13px",
+                        borderRadius: 999,
+                        border: active ? "1.5px solid #d97706" : "1px solid var(--border)",
+                        background: active ? "rgba(245, 158, 11, 0.16)" : "var(--surface-2)",
+                        color: active ? "#b45309" : "var(--text)",
+                        fontSize: "0.82rem",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                      }}
+                    >
+                      {d} jours
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Durée personnalisée */}
+              <div className="form-group" style={{ margin: 0 }}>
+                <label
+                  htmlFor="trial-days-input"
+                  style={{ fontSize: "0.8rem", fontWeight: 700, display: "block", marginBottom: 6 }}
+                >
+                  Ou saisir un nombre précis de jours (1 à 365)
+                </label>
+                <input
+                  id="trial-days-input"
+                  type="number"
+                  min={1}
+                  max={365}
+                  required
+                  value={trialModal.days}
+                  onChange={(e) => setTrialModal((prev) => ({ ...prev, days: e.target.value }))}
+                  style={{
+                    width: "100%",
+                    padding: "10px 12px",
+                    borderRadius: 10,
+                    border: "1px solid var(--border)",
+                    background: "var(--surface-2)",
+                    color: "var(--text)",
+                    fontSize: "0.95rem",
+                    fontWeight: 700,
+                  }}
+                />
+              </div>
+
+              {/* Aperçu date d'expiration */}
+              <div
+                style={{
+                  padding: "10px 13px",
+                  borderRadius: 10,
+                  background: "rgba(245, 158, 11, 0.1)",
+                  border: "1px solid rgba(217, 119, 6, 0.3)",
+                  fontSize: "0.82rem",
+                  color: "var(--text)",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                }}
+              >
+                <Clock size={15} style={{ color: "#d97706", flexShrink: 0 }} />
+                <span>
+                  Révocation automatique prévue le <strong>{previewTrialEndDate}</strong>
+                </span>
+              </div>
+
+              <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={handleCloseTrialModal}
+                  disabled={trialModal.saving}
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={trialModal.saving}
+                  style={{
+                    background: "#d97706",
+                    borderColor: "#d97706",
+                    fontWeight: 700,
+                  }}
+                >
+                  {trialModal.saving
+                    ? "Enregistrement…"
+                    : `Mettre en essai (${Math.max(1, parseInt(trialModal.days, 10) || 7)}j)`}
+                </button>
+              </div>
+            </div>
+          </form>
         </div>
       )}
 
@@ -1107,7 +1440,6 @@ export default function UserAccessManager({ onPendingCountChange }) {
               margin: "auto",
             }}
           >
-            {/* Header */}
             <div
               style={{
                 padding: "18px 20px",
@@ -1160,9 +1492,7 @@ export default function UserAccessManager({ onPendingCountChange }) {
               </button>
             </div>
 
-            {/* Body */}
             <div style={{ padding: 20 }}>
-              {/* Sélecteur d'option */}
               <div
                 style={{
                   display: "grid",
@@ -1189,7 +1519,7 @@ export default function UserAccessManager({ onPendingCountChange }) {
                     color: passwordModal.tab === "code" ? "white" : "var(--text-muted)",
                   }}
                 >
-                  🔐 Code WhatsApp (6 chiffres)
+                  Code WhatsApp (6 chiffres)
                 </button>
                 <button
                   type="button"
@@ -1205,14 +1535,14 @@ export default function UserAccessManager({ onPendingCountChange }) {
                     color: passwordModal.tab === "direct" ? "white" : "var(--text-muted)",
                   }}
                 >
-                  🔑 Nouveau MDP direct
+                  Nouveau MDP direct
                 </button>
               </div>
 
               {passwordModal.tab === "code" ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                   <p style={{ margin: 0, fontSize: "0.83rem", color: "var(--text-muted)", lineHeight: 1.5 }}>
-                    Générez un <strong>code à usage unique (30 min)</strong> et envoyez-le sur WhatsApp à l'étudiant. Il choisira lui-même son nouveau mot de passe en toute sécurité.
+                    Générez un <strong>code à usage unique (30 min)</strong> et envoyez-le sur WhatsApp à l&apos;étudiant. Il choisira lui-même son nouveau mot de passe en toute sécurité.
                   </p>
 
                   {passwordModal.code ? (
@@ -1317,7 +1647,7 @@ export default function UserAccessManager({ onPendingCountChange }) {
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                   <p style={{ margin: 0, fontSize: "0.83rem", color: "var(--text-muted)", lineHeight: 1.5 }}>
-                    Définissez directement un mot de passe temporaire (min. 6 caractères) dans Supabase Auth et envoyez-le à l'étudiant sur WhatsApp.
+                    Définissez directement un mot de passe temporaire (min. 6 caractères) dans Supabase Auth et envoyez-le à l&apos;étudiant sur WhatsApp.
                   </p>
 
                   <div className="form-group" style={{ margin: 0 }}>
