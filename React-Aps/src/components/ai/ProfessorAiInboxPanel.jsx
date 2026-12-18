@@ -51,7 +51,12 @@ export default function ProfessorAiInboxPanel({ onNewCountChange, onToast }) {
   const [draftImages, setDraftImages] = useState({});
   const [submittingId, setSubmittingId] = useState(null);
   const [zoomImage, setZoomImage] = useState(null);
-  const [telegramStatus, setTelegramStatus] = useState({ loading: true, configured: false });
+  const [telegramStatus, setTelegramStatus] = useState({
+    loading: true,
+    configured: false,
+    hasToken: false,
+    hasChatId: false,
+  });
   const [testingTelegram, setTestingTelegram] = useState(false);
 
   const fileInputRefs = useRef({});
@@ -75,8 +80,17 @@ export default function ProfessorAiInboxPanel({ onNewCountChange, onToast }) {
   useEffect(() => {
     loadInbox();
     fetchTelegramStatus()
-      .then((res) => setTelegramStatus({ loading: false, configured: Boolean(res?.configured) }))
-      .catch(() => setTelegramStatus({ loading: false, configured: false }));
+      .then((res) =>
+        setTelegramStatus({
+          loading: false,
+          configured: Boolean(res?.configured),
+          hasToken: Boolean(res?.hasToken),
+          hasChatId: Boolean(res?.hasChatId),
+        })
+      )
+      .catch(() =>
+        setTelegramStatus({ loading: false, configured: false, hasToken: false, hasChatId: false })
+      );
   }, [loadInbox]);
 
   const handleTestTelegram = async () => {
@@ -272,23 +286,28 @@ export default function ProfessorAiInboxPanel({ onNewCountChange, onToast }) {
                 </span>
               ) : (
                 <span style={{ color: "#b45309", fontWeight: 700 }}>
-                  À activer (ajoutez TELEGRAM_BOT_TOKEN &amp; TELEGRAM_CHAT_ID dans Vercel)
+                  Manquant sur le serveur :{" "}
+                  {[
+                    !telegramStatus.hasToken ? "TELEGRAM_BOT_TOKEN" : null,
+                    !telegramStatus.hasChatId ? "TELEGRAM_CHAT_ID" : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" + ") || "Configuration Vercel"}{" "}
+                  (pensez à redéployer Vercel après ajout)
                 </span>
               )}
             </div>
           </div>
 
-          {telegramStatus.configured && (
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={handleTestTelegram}
-              disabled={testingTelegram}
-              style={{ borderColor: "rgba(2, 132, 199, 0.4)", color: "#0284c7", fontWeight: 700 }}
-            >
-              <Send size={13} /> {testingTelegram ? "Envoi…" : "Tester sur Telegram"}
-            </button>
-          )}
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={handleTestTelegram}
+            disabled={testingTelegram || telegramStatus.loading}
+            style={{ borderColor: "rgba(2, 132, 199, 0.4)", color: "#0284c7", fontWeight: 700 }}
+          >
+            <Send size={13} /> {testingTelegram ? "Envoi…" : "Tester sur Telegram"}
+          </button>
         </div>
 
         {!telegramStatus.loading && !telegramStatus.configured && (

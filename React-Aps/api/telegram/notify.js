@@ -39,16 +39,31 @@ async function readBody(req) {
   });
 }
 
+function cleanEnvValue(raw) {
+  return String(raw || "")
+    .trim()
+    .replace(/^['"]+|['"]+$/g, "")
+    .trim();
+}
+
 function getTelegramConfig() {
-  const token = String(process.env.TELEGRAM_BOT_TOKEN || "").trim();
-  const rawChatIds = String(process.env.TELEGRAM_CHAT_ID || "").trim();
+  const rawToken = cleanEnvValue(
+    process.env.TELEGRAM_BOT_TOKEN || process.env.TELEGRAM_TOKEN || ""
+  );
+  // Tolère un éventuel préfixe "bot" collé par erreur devant le token (ex: bot12345:ABC)
+  const token = rawToken.replace(/^bot(?=\d+:)/i, "");
+  const rawChatIds = cleanEnvValue(
+    process.env.TELEGRAM_CHAT_ID || process.env.TELEGRAM_ADMIN_CHAT_ID || ""
+  );
   const chatIds = rawChatIds
     .split(/[,\s;]+/)
-    .map((x) => x.trim())
+    .map((x) => cleanEnvValue(x))
     .filter(Boolean);
   return {
     token,
     chatIds,
+    hasToken: Boolean(token),
+    hasChatId: chatIds.length > 0,
     configured: Boolean(token && chatIds.length > 0),
   };
 }
@@ -127,6 +142,8 @@ export default async function handler(req, res) {
     return sendJson(res, 200, {
       ok: true,
       configured: cfg.configured,
+      hasToken: cfg.hasToken,
+      hasChatId: cfg.hasChatId,
       chatCount: cfg.chatIds.length,
     });
   }
@@ -156,16 +173,24 @@ export default async function handler(req, res) {
   const type = String(body?.type || "student_message");
 
   if (!cfg.configured) {
+    const missing = [
+      !cfg.hasToken ? "TELEGRAM_BOT_TOKEN" : null,
+      !cfg.hasChatId ? "TELEGRAM_CHAT_ID" : null,
+    ]
+      .filter(Boolean)
+      .join(" et ");
+
     if (type === "test") {
       return sendJson(res, 503, {
         ok: false,
         configured: false,
-        error:
-          "Variables TELEGRAM_BOT_TOKEN et TELEGRAM_CHAT_ID non configurées dans Vercel / .env.local.",
+        hasToken: cfg.hasToken,
+        hasChatId: cfg.hasChatId,
+        error: `Variable(s) manquante(s) côté serveur : ${missing}. Vérifiez Vercel → Settings → Environment Variables (cochez Production) puis faites un Redeploy.`,
       });
     }
     // Pour un message élève : ne jamais bloquer l'enregistrement Supabase si Telegram n'est pas encore configuré
-    return sendJson(res, 200, { ok: true, sent: false, configured: false });
+    return sendJson(res, 200, { ok: true, sent: false, configured: false, missing });
   }
 
   try {

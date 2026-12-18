@@ -229,19 +229,31 @@ export async function submitProfessorEscalation({
     throw new Error(error.message || "Impossible d'envoyer votre message au professeur.");
   }
 
-  // Notification instantanée sur Telegram (non bloquante si non encore configurée)
-  notifyTelegramStudentMessage({
-    studentName: payload.student_name,
-    studentEmail: payload.student_email,
-    studentPhone: payload.student_phone,
-    branch: payload.branch,
-    reason: payload.reason,
-    currentPath: payload.current_path,
-    studentMessage: payload.student_message,
-    imageDataUrl: payload.image_data_url,
-  }).catch(() => {});
+  // Notification instantanée sur Telegram (attendue avec timeout court pour garantir l'envoi sur Vercel)
+  let telegramSent = false;
+  try {
+    const tgRes = await Promise.race([
+      notifyTelegramStudentMessage({
+        studentName: payload.student_name,
+        studentEmail: payload.student_email,
+        studentPhone: payload.student_phone,
+        branch: payload.branch,
+        reason: payload.reason,
+        currentPath: payload.current_path,
+        studentMessage: payload.student_message,
+        imageDataUrl: payload.image_data_url,
+      }),
+      new Promise((resolve) => setTimeout(() => resolve({ ok: false, timeout: true }), 4500)),
+    ]);
+    telegramSent = Boolean(tgRes?.sent);
+    if (!telegramSent && tgRes && !tgRes.timeout) {
+      console.warn("[Telegram notify] non envoyé :", tgRes);
+    }
+  } catch (tgErr) {
+    console.warn("[Telegram notify] erreur :", tgErr?.message || tgErr);
+  }
 
-  return payload;
+  return { ...payload, telegramSent };
 }
 
 export async function notifyTelegramStudentMessage(details) {
