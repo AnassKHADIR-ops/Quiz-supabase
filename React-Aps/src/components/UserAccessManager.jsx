@@ -3,11 +3,13 @@ import { usersApi } from "../api.js";
 import {
   Users,
   UserCheck,
+  UserX,
   UserMinus,
   Clock,
   ShieldCheck,
   AlertTriangle,
   RefreshCw,
+  Trash,
   Inbox,
   Mail,
   KeyRound,
@@ -22,8 +24,9 @@ import AdminEmailModal from "./AdminEmailModal.jsx";
 import { WhatsAppIcon } from "./WhatsAppContactButton.jsx";
 import { openGmailDirectly, EMAIL_TEMPLATES } from "../utils/emailTemplates.js";
 
-const CACHE_KEY = "ak_cached_admin_active_users_v2";
+const CACHE_KEY = "ak_cached_admin_users_v3";
 const TRIAL_PRESET_DAYS = [2, 3, 5, 7, 14, 30];
+const OLD_PENDING_DAYS = 3;
 
 function formatWhatsAppPhone(phone) {
   if (!phone) return "";
@@ -111,13 +114,14 @@ function formatTrialCountdown(expiresAt) {
   return { label: `${Math.max(1, mins)} min restantes`, urgent: true, expired: false };
 }
 
-export default function UserAccessManager({ onTrialCountChange }) {
+export default function UserAccessManager({ onPendingCountChange, onTrialCountChange }) {
   const [users, setUsers] = useState(() => getCachedUsers());
   const [loading, setLoading] = useState(() => getCachedUsers().length === 0);
   const [refreshing, setRefreshing] = useState(false);
+  const [cleaningOldPending, setCleaningOldPending] = useState(false);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("all"); // "all" | "approved" | "trial" | "reset"
+  const [filter, setFilter] = useState("all"); // "all" (actifs) | "approved" | "trial" | "pending" | "reset"
   const [actionId, setActionId] = useState(null);
   const [feedback, setFeedback] = useState(null);
   const [emailModalUser, setEmailModalUser] = useState(null);
@@ -182,11 +186,16 @@ export default function UserAccessManager({ onTrialCountChange }) {
         const list = await usersApi.list();
         if (Array.isArray(list)) {
           const nowMs = Date.now();
-          // Garder UNIQUEMENT les comptes ayant actuellement accès (staff + validés + essais en cours)
-          const activeOnly = list.filter((u) => isActiveAccessUser(u, nowMs));
-          updateUsersList(activeOnly);
-          const trialsCount = activeOnly.filter((u) => isTrialActive(u, nowMs)).length;
+          // Garder les comptes actifs (staff + validés + essais en cours) ET les nouvelles demandes en attente (dans leur onglet séparé)
+          // Les comptes refusés et révoqués restent masqués pour ne pas encombrer la plateforme.
+          const relevant = list.filter(
+            (u) => isActiveAccessUser(u, nowMs) || (!isStaffRole(u) && u.status === "pending")
+          );
+          updateUsersList(relevant);
+          const trialsCount = relevant.filter((u) => isTrialActive(u, nowMs)).length;
+          const pendCount = relevant.filter((u) => !isStaffRole(u) && u.status === "pending").length;
           onTrialCountChange?.(trialsCount);
+          onPendingCountChange?.(pendCount);
         }
       } catch (err) {
         console.warn("[UserAccessManager] fetchUsers warning:", err.message);
@@ -196,7 +205,7 @@ export default function UserAccessManager({ onTrialCountChange }) {
         setRefreshing(false);
       }
     },
-    [onTrialCountChange, updateUsersList]
+    [onPendingCountChange, onTrialCountChange, updateUsersList]
   );
 
   useEffect(() => {
@@ -296,6 +305,7 @@ export default function UserAccessManager({ onTrialCountChange }) {
             : u
         );
         onTrialCountChange?.(next.filter((u) => isTrialActive(u)).length);
+        onPendingCountChange?.(next.filter((u) => !isStaffRole(u) && u.status === "pending").length);
         return next;
       });
       notify(
@@ -308,7 +318,7 @@ export default function UserAccessManager({ onTrialCountChange }) {
     }
   };
 
-  // Valider définitivement un étudiant en essai (une fois le paiement effectué)
+  // Valider définitivement un étudiant (en attente ou en essai)
   const handlePromotePermanent = async (user) => {
     setActionId(user.id);
     try {
@@ -329,6 +339,7 @@ export default function UserAccessManager({ onTrialCountChange }) {
             : u
         );
         onTrialCountChange?.(next.filter((u) => isTrialActive(u)).length);
+        onPendingCountChange?.(next.filter((u) => !isStaffRole(u) && u.status === "pending").length);
         return next;
       });
       notify(`Accès définitif validé pour ${user.full_name || user.email} !`);
@@ -336,6 +347,56 @@ export default function UserAccessManager({ onTrialCountChange }) {
       notify(err.message, "error");
     } finally {
       setActionId(null);
+    }
+  };
+
+  // Ignorer / Refuser une demande en attente (la retire immédiatement de la liste sans la faire revenir)
+  const handleRejectPending = async (user) => {
+    setActionId(user.id);
+    try {
+      await usersApi.reject(user.id);
+      updateUsersList((prev) => {
+        const next = prev.filter((u) => u.id !== user.id);
+        onPendingCountChange?.(next.filter((u) => !isStaffRole(u) && u.status === "pending").length);
+        return next;
+      });
+      notify(`Demande de ${user.full_name || user.email} retirée de la liste.`, "warning");
+    } catch (err) {
+      notify(err.message, "error");
+    } finally {
+      setActionId(null);
+    }
+  };
+
+  // Nettoyage en 1 clic de toutes les anciennes demandes (> 3 jours) qui encombrent la boîte
+  const handleCleanOldPending = async () => {
+    if (oldPendingUsers.length === 0) return;
+    if (
+      !window.confirm(
+        `Retirer en 1 clic les ${oldPendingUsers.length} ancienne(s) demande(s) en attente de plus de ${OLD_PENDING_DAYS} jours ?\n\nLes demandes récentes (moins de ${OLD_PENDING_DAYS} jours) resteront visibles, et n'importe quel compte retiré pourra toujours être réactivé par e-mail si besoin.`
+      )
+    )
+      return;
+
+    setCleaningOldPending(true);
+    try {
+      const idsToClean = oldPendingUsers.map((u) => u.id);
+      // Exécution par lots de 8 pour éviter tout engorgement
+      for (let i = 0; i < idsToClean.length; i += 8) {
+        const batch = idsToClean.slice(i, i + 8);
+        await Promise.allSettled(batch.map((id) => usersApi.reject(id)));
+      }
+      const cleanedSet = new Set(idsToClean);
+      updateUsersList((prev) => {
+        const next = prev.filter((u) => !cleanedSet.has(u.id));
+        onPendingCountChange?.(next.filter((u) => !isStaffRole(u) && u.status === "pending").length);
+        return next;
+      });
+      notify(`${idsToClean.length} ancienne(s) demande(s) retirée(s) avec succès !`);
+    } catch (err) {
+      notify(err.message || "Erreur lors du nettoyage.", "error");
+    } finally {
+      setCleaningOldPending(false);
     }
   };
 
@@ -464,37 +525,62 @@ export default function UserAccessManager({ onTrialCountChange }) {
     }
   };
 
-  // Listes actives uniquement (aucun étudiant en attente / refusé / révoqué)
+  // Listes séparées : actifs (validés + essais) vs demandes en attente (triées les plus récentes en premier)
   const activeUsers = useMemo(() => users.filter((u) => isActiveAccessUser(u)), [users]);
   const trialUsers = useMemo(() => activeUsers.filter((u) => isTrialActive(u)), [activeUsers]);
   const permanentUsers = useMemo(
     () => activeUsers.filter((u) => !isTrialActive(u)),
     [activeUsers]
   );
+  const pendingUsers = useMemo(() => {
+    return users
+      .filter((u) => !isStaffRole(u) && u.status === "pending")
+      .sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
+  }, [users]);
+
+  const oldPendingUsers = useMemo(() => {
+    const cutoff = Date.now() - OLD_PENDING_DAYS * 24 * 60 * 60 * 1000;
+    return pendingUsers.filter((u) => {
+      const ts = new Date(u.created_at || 0).getTime();
+      return ts > 0 && ts < cutoff;
+    });
+  }, [pendingUsers]);
+
   const resetUsers = useMemo(() => activeUsers.filter((u) => Boolean(u.reset_code)), [activeUsers]);
 
   const filteredUsers = useMemo(() => {
-    return activeUsers.filter((u) => {
-      const matchFilter =
-        filter === "all"
-          ? true
-          : filter === "trial"
-          ? isTrialActive(u)
-          : filter === "approved"
-          ? !isTrialActive(u)
-          : filter === "reset"
-          ? Boolean(u.reset_code)
-          : true;
+    const baseList =
+      filter === "pending"
+        ? pendingUsers
+        : filter === "trial"
+        ? trialUsers
+        : filter === "approved"
+        ? permanentUsers
+        : filter === "reset"
+        ? resetUsers
+        : activeUsers;
 
-      const q = search.trim().toLowerCase();
-      const matchSearch =
-        !q ||
+    const q = search.trim().toLowerCase();
+    if (!q) return baseList;
+    return baseList.filter(
+      (u) =>
         String(u.full_name || "").toLowerCase().includes(q) ||
         String(u.email || "").toLowerCase().includes(q) ||
-        String(u.phone || "").toLowerCase().includes(q);
-      return matchFilter && matchSearch;
-    });
-  }, [activeUsers, filter, search]);
+        String(u.phone || "").toLowerCase().includes(q)
+    );
+  }, [activeUsers, permanentUsers, trialUsers, pendingUsers, resetUsers, filter, search]);
+
+  // Indique si la recherche en cours trouve des correspondances dans l'onglet « Demandes en attente »
+  const pendingSearchHits = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q || filter === "pending") return 0;
+    return pendingUsers.filter(
+      (u) =>
+        String(u.full_name || "").toLowerCase().includes(q) ||
+        String(u.email || "").toLowerCase().includes(q) ||
+        String(u.phone || "").toLowerCase().includes(q)
+    ).length;
+  }, [pendingUsers, search, filter]);
 
   const formatDate = (dateStr) => {
     if (!dateStr) return null;
@@ -729,8 +815,8 @@ export default function UserAccessManager({ onTrialCountChange }) {
         </div>
       </form>
 
-      {/* Cartes de synthèse : uniquement les comptes ayant accès */}
-      <div className="user-mgmt-stats" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))" }}>
+      {/* Cartes de synthèse : Actifs (Validés + Essai) et onglet séparé Demandes en attente */}
+      <div className="user-mgmt-stats" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))" }}>
         <div
           className="user-stat-card"
           style={{
@@ -769,6 +855,26 @@ export default function UserAccessManager({ onTrialCountChange }) {
           className="user-stat-card"
           style={{
             cursor: "pointer",
+            borderColor: filter === "pending" ? "var(--primary)" : pendingUsers.length > 0 ? "rgba(59, 130, 246, 0.35)" : undefined,
+          }}
+          onClick={() => setFilter("pending")}
+        >
+          <div
+            className="user-stat-icon"
+            style={{ background: "rgba(37, 99, 235, 0.12)", color: "var(--primary)" }}
+          >
+            <Inbox size={22} />
+          </div>
+          <div className="user-stat-info">
+            <div className="stat-num">{pendingUsers.length}</div>
+            <div className="stat-title">Demandes en attente</div>
+          </div>
+        </div>
+
+        <div
+          className="user-stat-card"
+          style={{
+            cursor: "pointer",
             borderColor: filter === "all" ? "var(--primary)" : undefined,
           }}
           onClick={() => setFilter("all")}
@@ -782,6 +888,78 @@ export default function UserAccessManager({ onTrialCountChange }) {
           </div>
         </div>
       </div>
+
+      {/* Bandeau discret si de nouvelles demandes d'inscription attendent (sans polluer la liste active) */}
+      {pendingUsers.length > 0 && filter !== "pending" && (
+        <div
+          className="pending-banner"
+          style={{
+            marginBottom: 14,
+            background: "rgba(37, 99, 235, 0.07)",
+            borderColor: "rgba(37, 99, 235, 0.28)",
+          }}
+        >
+          <div className="pending-banner-text">
+            <Inbox size={19} style={{ color: "var(--primary)", flexShrink: 0 }} />
+            <div>
+              <strong>
+                {pendingUsers.length} demande{pendingUsers.length > 1 ? "s" : ""} d&apos;inscription en attente
+              </strong>
+              <div style={{ fontSize: "0.81rem", color: "var(--text-muted)", marginTop: 2 }}>
+                Dernière demande : <strong>{pendingUsers[0]?.full_name || pendingUsers[0]?.email}</strong> ({pendingUsers[0]?.email}) — séparées de votre liste d&apos;étudiants actifs.
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => setFilter("pending")}
+          >
+            Voir les demandes ({pendingUsers.length}) →
+          </button>
+        </div>
+      )}
+
+      {/* Bannière dédiée lorsque la rubrique « Demandes en attente » est ouverte (avec nettoyage 1 clic des anciennes) */}
+      {filter === "pending" && (
+        <div
+          className="pending-banner"
+          style={{
+            marginBottom: 14,
+            background: "rgba(37, 99, 235, 0.07)",
+            borderColor: "rgba(37, 99, 235, 0.3)",
+          }}
+        >
+          <div className="pending-banner-text">
+            <Inbox size={20} style={{ color: "var(--primary)", flexShrink: 0 }} />
+            <div>
+              <strong>Demandes d&apos;accès en attente (les plus récentes en haut)</strong>
+              <div style={{ fontSize: "0.82rem", color: "var(--text-muted)", marginTop: 2 }}>
+                Approuvez en 1 clic (accès définitif ou essai limité) ou cliquez sur « Ignorer » pour retirer définitivement une demande non souhaitée.
+              </div>
+            </div>
+          </div>
+          {oldPendingUsers.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={handleCleanOldPending}
+              disabled={cleaningOldPending}
+              style={{
+                color: "var(--danger)",
+                borderColor: "rgba(239, 68, 68, 0.35)",
+                whiteSpace: "nowrap",
+                fontWeight: 700,
+              }}
+            >
+              <Trash size={13} />{" "}
+              {cleaningOldPending
+                ? "Nettoyage…"
+                : `Nettoyer anciennes (> ${OLD_PENDING_DAYS}j : ${oldPendingUsers.length})`}
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Bannière dédiée lorsque la rubrique « Étudiants en essai » est sélectionnée */}
       {filter === "trial" && (
@@ -870,6 +1048,19 @@ export default function UserAccessManager({ onTrialCountChange }) {
           >
             En essai <span className="pill-count">{trialUsers.length}</span>
           </button>
+          <button
+            className={`user-filter-pill ${filter === "pending" ? "active" : ""}`}
+            onClick={() => setFilter("pending")}
+            style={
+              filter === "pending"
+                ? { background: "var(--primary)", borderColor: "var(--primary)", color: "#fff" }
+                : pendingUsers.length > 0
+                ? { borderColor: "rgba(37, 99, 235, 0.45)", color: "var(--primary)" }
+                : undefined
+            }
+          >
+            Demandes <span className="pill-count">{pendingUsers.length}</span>
+          </button>
           {resetUsers.length > 0 && (
             <button
               className={`user-filter-pill ${filter === "reset" ? "active" : ""}`}
@@ -908,20 +1099,35 @@ export default function UserAccessManager({ onTrialCountChange }) {
           <h3>
             {filter === "trial"
               ? "Aucun étudiant en période d'essai"
+              : filter === "pending"
+              ? "Aucune demande en attente"
               : "Aucun étudiant trouvé"}
           </h3>
           <p>
             {search
-              ? "Aucun résultat ne correspond à votre recherche."
+              ? "Aucun résultat dans cet onglet."
               : filter === "trial"
               ? "Vous pouvez transférer un étudiant déjà validé via « Passer en essai » ou accorder un essai par e-mail ci-dessus."
+              : filter === "pending"
+              ? "Toutes les demandes d'inscription ont été traitées."
               : "Aucun étudiant disposant actuellement d'un accès dans cette catégorie."}
           </p>
+          {pendingSearchHits > 0 && (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              style={{ marginTop: 12 }}
+              onClick={() => setFilter("pending")}
+            >
+              Voir {pendingSearchHits} résultat{pendingSearchHits > 1 ? "s" : ""} dans « Demandes en attente » →
+            </button>
+          )}
         </div>
       ) : (
         <div className="user-cards-grid">
           {filteredUsers.map((u) => {
             const isTeacher = isStaffRole(u);
+            const isPending = !isTeacher && u.status === "pending";
             const isTrial = isTrialActive(u);
             const countdown = isTrial ? formatTrialCountdown(u.trial_expires_at) : null;
             const isBusy = actionId === u.id;
@@ -940,9 +1146,11 @@ export default function UserAccessManager({ onTrialCountChange }) {
             return (
               <div
                 key={u.id}
-                className={`user-item-card ${isTrial ? "pending-highlight" : ""}`}
+                className={`user-item-card ${isTrial || isPending ? "pending-highlight" : ""}`}
                 style={
-                  isTrial
+                  isPending
+                    ? { borderColor: "rgba(37, 99, 235, 0.35)" }
+                    : isTrial
                     ? { borderColor: countdown?.urgent ? "rgba(239, 68, 68, 0.4)" : "rgba(217, 119, 6, 0.35)" }
                     : undefined
                 }
@@ -953,11 +1161,15 @@ export default function UserAccessManager({ onTrialCountChange }) {
                     style={{
                       background: isTeacher
                         ? "linear-gradient(135deg, var(--primary), #7c3aed)"
+                        : isPending
+                        ? "rgba(37, 99, 235, 0.14)"
                         : isTrial
                         ? "var(--warning-light)"
                         : "var(--success-light)",
                       color: isTeacher
                         ? "white"
+                        : isPending
+                        ? "var(--primary)"
                         : isTrial
                         ? "#b45309"
                         : "var(--success)",
@@ -976,7 +1188,22 @@ export default function UserAccessManager({ onTrialCountChange }) {
                         </span>
                       )}
 
-                      {!isTeacher && !isTrial && (
+                      {isPending && (
+                        <span
+                          className="badge"
+                          style={{
+                            background: "rgba(37, 99, 235, 0.14)",
+                            color: "var(--primary)",
+                            border: "1px solid rgba(37, 99, 235, 0.3)",
+                            fontSize: "0.68rem",
+                            fontWeight: 700,
+                          }}
+                        >
+                          Demande d&apos;accès
+                        </span>
+                      )}
+
+                      {!isTeacher && !isTrial && !isPending && (
                         <span className="badge badge-success" style={{ fontSize: "0.68rem" }}>
                           Accès validé
                         </span>
@@ -1173,7 +1400,41 @@ export default function UserAccessManager({ onTrialCountChange }) {
                         <KeyRound size={13} /> Mot de passe
                       </button>
 
-                      {isTrial ? (
+                      {isPending ? (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-success btn-sm"
+                            onClick={() => handlePromotePermanent(u)}
+                            title="Valider définitivement l'accès de cet étudiant"
+                          >
+                            <UserCheck size={14} /> Approuver
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => handleOpenTrialModal(u)}
+                            title="Donner une période d'essai automatique (N jours)"
+                            style={{
+                              borderColor: "rgba(217, 119, 6, 0.45)",
+                              color: "#b45309",
+                              background: "rgba(245, 158, 11, 0.08)",
+                              fontWeight: 700,
+                            }}
+                          >
+                            <Clock size={13} /> Essai
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => handleRejectPending(u)}
+                            title="Retirer cette demande de la liste"
+                            style={{ color: "var(--danger)", borderColor: "rgba(239, 68, 68, 0.3)" }}
+                          >
+                            <UserX size={13} /> Ignorer
+                          </button>
+                        </>
+                      ) : isTrial ? (
                         <>
                           <button
                             type="button"
@@ -1192,42 +1453,59 @@ export default function UserAccessManager({ onTrialCountChange }) {
                           >
                             <Clock size={13} /> Durée essai
                           </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => handleOpenEmailModal(u, "adhesion")}
+                            title="Envoyer un email via Gmail"
+                            style={{ display: "inline-flex", alignItems: "center", gap: 5 }}
+                          >
+                            <Mail size={13} /> Email
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-sm"
+                            onClick={() => handleRevoke(u)}
+                            title="Révoquer immédiatement l'accès"
+                          >
+                            <UserMinus size={14} /> Révoquer
+                          </button>
                         </>
                       ) : (
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          onClick={() => handleOpenTrialModal(u)}
-                          title="Transférer cet étudiant vers la rubrique Étudiants en essai avec expiration automatique"
-                          style={{
-                            borderColor: "rgba(217, 119, 6, 0.45)",
-                            color: "#b45309",
-                            background: "rgba(245, 158, 11, 0.08)",
-                            fontWeight: 700,
-                          }}
-                        >
-                          <Clock size={13} /> Passer en essai
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => handleOpenTrialModal(u)}
+                            title="Transférer cet étudiant vers la rubrique Étudiants en essai avec expiration automatique"
+                            style={{
+                              borderColor: "rgba(217, 119, 6, 0.45)",
+                              color: "#b45309",
+                              background: "rgba(245, 158, 11, 0.08)",
+                              fontWeight: 700,
+                            }}
+                          >
+                            <Clock size={13} /> Passer en essai
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => handleOpenEmailModal(u, "adhesion")}
+                            title="Envoyer un email via Gmail"
+                            style={{ display: "inline-flex", alignItems: "center", gap: 5 }}
+                          >
+                            <Mail size={13} /> Email
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-sm"
+                            onClick={() => handleRevoke(u)}
+                            title="Révoquer immédiatement l'accès"
+                          >
+                            <UserMinus size={14} /> Révoquer
+                          </button>
+                        </>
                       )}
-
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => handleOpenEmailModal(u, "adhesion")}
-                        title="Envoyer un email via Gmail"
-                        style={{ display: "inline-flex", alignItems: "center", gap: 5 }}
-                      >
-                        <Mail size={13} /> Email
-                      </button>
-
-                      <button
-                        type="button"
-                        className="btn btn-danger btn-sm"
-                        onClick={() => handleRevoke(u)}
-                        title="Révoquer immédiatement l'accès"
-                      >
-                        <UserMinus size={14} /> Révoquer
-                      </button>
                     </>
                   )}
                 </div>

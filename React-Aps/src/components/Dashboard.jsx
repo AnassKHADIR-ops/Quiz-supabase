@@ -18,6 +18,7 @@ import { fetchTeacherInbox } from "../services/aiTutorService.js";
 function Dashboard() {
   const [error, setError] = useState("");
   const [activeTab, setActiveTab] = useState("utilisateurs");
+  const [pendingCount, setPendingCount] = useState(0);
   const [trialCount, setTrialCount] = useState(0);
   const [inboxNewCount, setInboxNewCount] = useState(0);
   const [toast, setToast] = useState("");
@@ -85,8 +86,8 @@ function Dashboard() {
             key: "utilisateurs",
             Icon: Users,
             label: "Accès & Étudiants",
-            badge: trialCount,
-            badgeSuffix: "en essai",
+            badge: pendingCount > 0 ? pendingCount : trialCount,
+            badgeSuffix: pendingCount > 0 ? "demande(s)" : "en essai",
           },
           {
             key: "inbox",
@@ -138,10 +139,13 @@ function Dashboard() {
               <Users size={20} /> Étudiants ayant accès &amp; Périodes d&apos;essai
             </h2>
             <p style={{ color: "var(--text-muted)", fontSize: "0.86rem", marginTop: 4 }}>
-              Seuls les étudiants disposant actuellement d&apos;un accès (définitif ou essai temporaire) sont affichés.
+              Gérez vos étudiants ayant accès (définitifs et en essai) et consultez les nouvelles demandes dans leur onglet dédié.
             </p>
           </div>
-          <UserAccessManager onTrialCountChange={setTrialCount} />
+          <UserAccessManager
+            onPendingCountChange={setPendingCount}
+            onTrialCountChange={setTrialCount}
+          />
         </div>
       ) : (
         <ProfessorAiInboxPanel onNewCountChange={setInboxNewCount} onToast={showToast} />

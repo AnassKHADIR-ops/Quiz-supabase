@@ -125,13 +125,18 @@ $$;
 
 -- 6. Update approve_user(): permanent approval clears any trial fields
 CREATE OR REPLACE FUNCTION public.approve_user(p_user_id UUID)
-RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, auth AS $$
 DECLARE
   v_user public.profiles;
 BEGIN
   IF NOT public.is_staff() THEN
     RAISE EXCEPTION 'Administrator access required';
   END IF;
+
+  UPDATE auth.users
+  SET email_confirmed_at = COALESCE(email_confirmed_at, now()),
+      updated_at = now()
+  WHERE id = p_user_id;
 
   UPDATE public.profiles
   SET status = 'approved',
@@ -256,7 +261,7 @@ CREATE OR REPLACE FUNCTION public.grant_trial_access(
   p_user_id UUID,
   p_days INTEGER DEFAULT 7
 )
-RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, auth AS $$
 DECLARE
   v_days INTEGER;
   v_now TIMESTAMPTZ := now();
@@ -273,6 +278,11 @@ BEGIN
 
   v_days := GREATEST(1, LEAST(COALESCE(p_days, 7), 365));
   v_expires := v_now + make_interval(days => v_days);
+
+  UPDATE auth.users
+  SET email_confirmed_at = COALESCE(email_confirmed_at, v_now),
+      updated_at = v_now
+  WHERE id = p_user_id;
 
   UPDATE public.profiles
   SET status = 'approved',
