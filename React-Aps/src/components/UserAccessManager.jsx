@@ -115,7 +115,9 @@ function formatTrialCountdown(expiresAt) {
 }
 
 export default function UserAccessManager({ onPendingCountChange, onTrialCountChange }) {
-  const [users, setUsers] = useState(() => getCachedUsers());
+  const [allUsers, setAllUsers] = useState(() => getCachedUsers());
+  const users = allUsers;
+  const setUsers = setAllUsers;
   const [loading, setLoading] = useState(() => getCachedUsers().length === 0);
   const [refreshing, setRefreshing] = useState(false);
   const [cleaningOldPending, setCleaningOldPending] = useState(false);
@@ -186,14 +188,11 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
         const list = await usersApi.list();
         if (Array.isArray(list)) {
           const nowMs = Date.now();
-          // Garder les comptes actifs (staff + validés + essais en cours) ET les nouvelles demandes en attente (dans leur onglet séparé)
-          // Les comptes refusés et révoqués restent masqués pour ne pas encombrer la plateforme.
-          const relevant = list.filter(
-            (u) => isActiveAccessUser(u, nowMs) || (!isStaffRole(u) && u.status === "pending")
-          );
-          updateUsersList(relevant);
-          const trialsCount = relevant.filter((u) => isTrialActive(u, nowMs)).length;
-          const pendCount = relevant.filter((u) => !isStaffRole(u) && u.status === "pending").length;
+          // Conserver la liste complète en mémoire pour la recherche globale (y compris comptes refusés/révoqués)
+          // tout en n'affichant dans les onglets que les actifs (validés + essais) et les demandes en attente.
+          updateUsersList(list);
+          const trialsCount = list.filter((u) => isTrialActive(u, nowMs)).length;
+          const pendCount = list.filter((u) => !isStaffRole(u) && u.status === "pending").length;
           onTrialCountChange?.(trialsCount);
           onPendingCountChange?.(pendCount);
         }
@@ -350,13 +349,13 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
     }
   };
 
-  // Ignorer / Refuser une demande en attente (la retire immédiatement de la liste sans la faire revenir)
+  // Ignorer / Refuser une demande en attente (la retire immédiatement de l'onglet Demandes)
   const handleRejectPending = async (user) => {
     setActionId(user.id);
     try {
       await usersApi.reject(user.id);
       updateUsersList((prev) => {
-        const next = prev.filter((u) => u.id !== user.id);
+        const next = prev.map((u) => (u.id === user.id ? { ...u, status: "rejected" } : u));
         onPendingCountChange?.(next.filter((u) => !isStaffRole(u) && u.status === "pending").length);
         return next;
       });
@@ -373,7 +372,7 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
     if (oldPendingUsers.length === 0) return;
     if (
       !window.confirm(
-        `Retirer en 1 clic les ${oldPendingUsers.length} ancienne(s) demande(s) en attente de plus de ${OLD_PENDING_DAYS} jours ?\n\nLes demandes récentes (moins de ${OLD_PENDING_DAYS} jours) resteront visibles, et n'importe quel compte retiré pourra toujours être réactivé par e-mail si besoin.`
+        `Retirer en 1 clic les ${oldPendingUsers.length} ancienne(s) demande(s) en attente de plus de ${OLD_PENDING_DAYS} jours ?\n\nLes demandes récentes (moins de ${OLD_PENDING_DAYS} jours) resteront visibles, et n'importe quel compte retiré pourra toujours être retrouvé via la barre de recherche ou réactivé par e-mail.`
       )
     )
       return;
@@ -381,14 +380,13 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
     setCleaningOldPending(true);
     try {
       const idsToClean = oldPendingUsers.map((u) => u.id);
-      // Exécution par lots de 8 pour éviter tout engorgement
       for (let i = 0; i < idsToClean.length; i += 8) {
         const batch = idsToClean.slice(i, i + 8);
         await Promise.allSettled(batch.map((id) => usersApi.reject(id)));
       }
       const cleanedSet = new Set(idsToClean);
       updateUsersList((prev) => {
-        const next = prev.filter((u) => !cleanedSet.has(u.id));
+        const next = prev.map((u) => (cleanedSet.has(u.id) ? { ...u, status: "rejected" } : u));
         onPendingCountChange?.(next.filter((u) => !isStaffRole(u) && u.status === "pending").length);
         return next;
       });
@@ -412,7 +410,9 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
     try {
       await usersApi.revoke(user.id);
       updateUsersList((prev) => {
-        const next = prev.filter((u) => u.id !== user.id);
+        const next = prev.map((u) =>
+          u.id === user.id ? { ...u, status: "revoked", revoked_at: new Date().toISOString() } : u
+        );
         onTrialCountChange?.(next.filter((u) => isTrialActive(u)).length);
         return next;
       });
@@ -549,6 +549,18 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
   const resetUsers = useMemo(() => activeUsers.filter((u) => Boolean(u.reset_code)), [activeUsers]);
 
   const filteredUsers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    // Si le professeur tape une recherche, chercher dans TOUS les comptes inscrits (actifs, en attente, révoqués, refusés)
+    // afin qu'aucun étudiant existant ne puisse jamais être introuvable.
+    if (q.length >= 2) {
+      return users.filter(
+        (u) =>
+          String(u.full_name || "").toLowerCase().includes(q) ||
+          String(u.email || "").toLowerCase().includes(q) ||
+          String(u.phone || "").toLowerCase().includes(q)
+      );
+    }
+
     const baseList =
       filter === "pending"
         ? pendingUsers
@@ -560,7 +572,6 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
         ? resetUsers
         : activeUsers;
 
-    const q = search.trim().toLowerCase();
     if (!q) return baseList;
     return baseList.filter(
       (u) =>
@@ -568,19 +579,9 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
         String(u.email || "").toLowerCase().includes(q) ||
         String(u.phone || "").toLowerCase().includes(q)
     );
-  }, [activeUsers, permanentUsers, trialUsers, pendingUsers, resetUsers, filter, search]);
+  }, [users, activeUsers, permanentUsers, trialUsers, pendingUsers, resetUsers, filter, search]);
 
-  // Indique si la recherche en cours trouve des correspondances dans l'onglet « Demandes en attente »
-  const pendingSearchHits = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q || filter === "pending") return 0;
-    return pendingUsers.filter(
-      (u) =>
-        String(u.full_name || "").toLowerCase().includes(q) ||
-        String(u.email || "").toLowerCase().includes(q) ||
-        String(u.phone || "").toLowerCase().includes(q)
-    ).length;
-  }, [pendingUsers, search, filter]);
+  const pendingSearchHits = 0;
 
   const formatDate = (dateStr) => {
     if (!dateStr) return null;
@@ -1129,6 +1130,7 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
             const isTeacher = isStaffRole(u);
             const isPending = !isTeacher && u.status === "pending";
             const isTrial = isTrialActive(u);
+            const isArchived = !isTeacher && !isPending && !isActiveAccessUser(u);
             const countdown = isTrial ? formatTrialCountdown(u.trial_expires_at) : null;
             const isBusy = actionId === u.id;
             const fullNameStr = typeof u.full_name === "string" ? u.full_name.trim() : "";
@@ -1163,6 +1165,8 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
                         ? "linear-gradient(135deg, var(--primary), #7c3aed)"
                         : isPending
                         ? "rgba(37, 99, 235, 0.14)"
+                        : isArchived
+                        ? "var(--danger-light)"
                         : isTrial
                         ? "var(--warning-light)"
                         : "var(--success-light)",
@@ -1170,6 +1174,8 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
                         ? "white"
                         : isPending
                         ? "var(--primary)"
+                        : isArchived
+                        ? "var(--danger)"
                         : isTrial
                         ? "#b45309"
                         : "var(--success)",
@@ -1203,7 +1209,13 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
                         </span>
                       )}
 
-                      {!isTeacher && !isTrial && !isPending && (
+                      {isArchived && (
+                        <span className="badge badge-danger" style={{ fontSize: "0.68rem" }}>
+                          {u.status === "rejected" ? "Demande ignorée" : "Accès révoqué / expiré"}
+                        </span>
+                      )}
+
+                      {!isTeacher && !isTrial && !isPending && !isArchived && (
                         <span className="badge badge-success" style={{ fontSize: "0.68rem" }}>
                           Accès validé
                         </span>
@@ -1400,7 +1412,7 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
                         <KeyRound size={13} /> Mot de passe
                       </button>
 
-                      {isPending ? (
+                      {isPending || isArchived ? (
                         <>
                           <button
                             type="button"
@@ -1424,15 +1436,17 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
                           >
                             <Clock size={13} /> Essai
                           </button>
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => handleRejectPending(u)}
-                            title="Retirer cette demande de la liste"
-                            style={{ color: "var(--danger)", borderColor: "rgba(239, 68, 68, 0.3)" }}
-                          >
-                            <UserX size={13} /> Ignorer
-                          </button>
+                          {isPending && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => handleRejectPending(u)}
+                              title="Retirer cette demande de la liste"
+                              style={{ color: "var(--danger)", borderColor: "rgba(239, 68, 68, 0.3)" }}
+                            >
+                              <UserX size={13} /> Ignorer
+                            </button>
+                          )}
                         </>
                       ) : isTrial ? (
                         <>
