@@ -453,10 +453,8 @@ export default function AiTutorWidget({ open, onClose, onUnreadChange }) {
             <div style={{ minWidth: 0 }}>
               <h2 className="ak-ai-header-title">Mentor Maths · CPGE</h2>
               <div className="ak-ai-header-sub">
-                {canUseAi && quota
-                  ? quota.unlimited
-                    ? "Accès Professeur · Illimité"
-                    : `${quota.remaining}/${quota.limit} questions restantes aujourd'hui`
+                {canUseAi && quota?.unlimited
+                  ? "Accès Professeur · Illimité"
                   : "Pr. Anass Khadir · CPGE, Passerelle & ISCAE"}
               </div>
             </div>

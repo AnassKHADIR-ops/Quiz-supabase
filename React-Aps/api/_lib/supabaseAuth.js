@@ -155,8 +155,8 @@ export function checkRateLimit(key, maxRequests = 12, windowMs = 60_000) {
 }
 
 export function getDailyLimit() {
-  const parsed = Number(process.env.AI_STUDENT_DAILY_LIMIT || 25);
-  return Number.isFinite(parsed) && parsed > 0 ? Math.min(200, Math.floor(parsed)) : 25;
+  const parsed = Number(process.env.AI_STUDENT_DAILY_LIMIT || 40);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.min(200, Math.floor(parsed)) : 40;
 }
 
 function todayKey(userId) {

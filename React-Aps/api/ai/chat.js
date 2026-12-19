@@ -50,7 +50,7 @@ export default async function handler(req, res) {
     const auth = await verifySupabaseRequestUser(req);
     const quota = auth.authenticated && auth.user
       ? getRemainingDailyQuota(auth.user.id, auth.isStaff)
-      : { limit: 25, used: 0, remaining: 0, unlimited: false };
+      : { limit: 40, used: 0, remaining: 0, unlimited: false };
 
     return sendJson(res, 200, {
       ok: true,
