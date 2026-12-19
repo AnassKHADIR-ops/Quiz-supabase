@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { usersApi } from "../api.js";
+import { supabase } from "../lib/supabase.js";
 import {
   Users,
   UserCheck,
@@ -68,12 +69,21 @@ function setCachedUsers(list) {
   } catch {}
 }
 
+function getUserStatus(u) {
+  return String(u?.status || "").trim().toLowerCase();
+}
+
 function isStaffRole(u) {
-  return u?.role === "teacher" || u?.role === "admin";
+  const r = String(u?.role || "").trim().toLowerCase();
+  return r === "teacher" || r === "admin";
+}
+
+function isPendingRequest(u) {
+  return Boolean(u) && !isStaffRole(u) && getUserStatus(u) === "pending";
 }
 
 function isTrialActive(u, nowMs = Date.now()) {
-  if (!u || isStaffRole(u) || u.status !== "approved") return false;
+  if (!u || isStaffRole(u) || getUserStatus(u) !== "approved") return false;
   if (!u.trial_expires_at) return false;
   return new Date(u.trial_expires_at).getTime() > nowMs;
 }
@@ -81,11 +91,19 @@ function isTrialActive(u, nowMs = Date.now()) {
 function isActiveAccessUser(u, nowMs = Date.now()) {
   if (!u) return false;
   if (isStaffRole(u)) return true;
-  if (u.status !== "approved") return false;
+  if (getUserStatus(u) !== "approved") return false;
   if (u.trial_expires_at && new Date(u.trial_expires_at).getTime() <= nowMs) {
     return false;
   }
   return true;
+}
+
+function getRequestTimestamp(u) {
+  const createdMs = u?.created_at ? new Date(u.created_at).getTime() : 0;
+  const updatedMs = u?.updated_at ? new Date(u.updated_at).getTime() : 0;
+  const validCreated = Number.isFinite(createdMs) ? createdMs : 0;
+  const validUpdated = Number.isFinite(updatedMs) ? updatedMs : 0;
+  return Math.max(validCreated, validUpdated);
 }
 
 function formatTrialCountdown(expiresAt) {
@@ -123,7 +141,8 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
   const [cleaningOldPending, setCleaningOldPending] = useState(false);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("all"); // "all" (actifs) | "approved" | "trial" | "pending" | "reset"
+  const [filter, setFilter] = useState("all"); // "all" (actifs) | "approved" | "trial" | "pending" | "archived" | "reset"
+  const realtimeTimerRef = useRef(null);
   const [actionId, setActionId] = useState(null);
   const [feedback, setFeedback] = useState(null);
   const [emailModalUser, setEmailModalUser] = useState(null);
@@ -188,11 +207,11 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
         const list = await usersApi.list();
         if (Array.isArray(list)) {
           const nowMs = Date.now();
-          // Conserver la liste complète en mémoire pour la recherche globale (y compris comptes refusés/révoqués)
-          // tout en n'affichant dans les onglets que les actifs (validés + essais) et les demandes en attente.
+          // Conserver la liste complète en mémoire pour la recherche globale et les onglets dédiés
+          // (actifs, essais, demandes en attente, refusés/révoqués).
           updateUsersList(list);
           const trialsCount = list.filter((u) => isTrialActive(u, nowMs)).length;
-          const pendCount = list.filter((u) => !isStaffRole(u) && u.status === "pending").length;
+          const pendCount = list.filter((u) => isPendingRequest(u)).length;
           onTrialCountChange?.(trialsCount);
           onPendingCountChange?.(pendCount);
         }
@@ -207,6 +226,13 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
     [onPendingCountChange, onTrialCountChange, updateUsersList]
   );
 
+  // Keep Dashboard tab badges in sync even when rendering from cached users
+  useEffect(() => {
+    const nowMs = Date.now();
+    onTrialCountChange?.(users.filter((u) => isTrialActive(u, nowMs)).length);
+    onPendingCountChange?.(users.filter((u) => isPendingRequest(u)).length);
+  }, [users, onPendingCountChange, onTrialCountChange]);
+
   useEffect(() => {
     let isMounted = true;
     fetchUsers(false).then(() => {
@@ -216,6 +242,36 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
         }, 600);
       }
     });
+
+    const scheduleRealtimeRefresh = () => {
+      if (realtimeTimerRef.current) clearTimeout(realtimeTimerRef.current);
+      realtimeTimerRef.current = setTimeout(() => {
+        if (isMounted) fetchUsers(false);
+      }, 400);
+    };
+
+    // Abonnement temps réel : toute nouvelle inscription ou redemande d'accès apparaît instantanément
+    const profilesChannel = supabase
+      .channel("admin-profiles-access-requests")
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "profiles",
+        },
+        () => {
+          scheduleRealtimeRefresh();
+        }
+      )
+      .subscribe();
+
+    // Filet de sécurité : rafraîchissement automatique toutes les 60s tant que l'onglet est visible
+    const pollInterval = setInterval(() => {
+      if (isMounted && document.visibilityState === "visible") {
+        fetchUsers(false);
+      }
+    }, 60_000);
 
     const handleFocus = () => {
       if (document.visibilityState === "visible") {
@@ -227,6 +283,9 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
 
     return () => {
       isMounted = false;
+      if (realtimeTimerRef.current) clearTimeout(realtimeTimerRef.current);
+      clearInterval(pollInterval);
+      supabase.removeChannel(profilesChannel);
       window.removeEventListener("focus", handleFocus);
       document.removeEventListener("visibilitychange", handleFocus);
     };
@@ -525,7 +584,8 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
     }
   };
 
-  // Listes séparées : actifs (validés + essais) vs demandes en attente (triées les plus récentes en premier)
+  // Listes séparées : actifs (validés + essais), demandes en attente (les plus récentes en premier,
+  // y compris les redemandes), comptes refusés/révoqués/expirés, et resets MDP actifs.
   const activeUsers = useMemo(() => users.filter((u) => isActiveAccessUser(u)), [users]);
   const trialUsers = useMemo(() => activeUsers.filter((u) => isTrialActive(u)), [activeUsers]);
   const permanentUsers = useMemo(
@@ -534,19 +594,28 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
   );
   const pendingUsers = useMemo(() => {
     return users
-      .filter((u) => !isStaffRole(u) && u.status === "pending")
-      .sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
+      .filter((u) => isPendingRequest(u))
+      .sort((a, b) => getRequestTimestamp(b) - getRequestTimestamp(a));
+  }, [users]);
+
+  const archivedUsers = useMemo(() => {
+    return users
+      .filter((u) => !isStaffRole(u) && !isPendingRequest(u) && !isActiveAccessUser(u))
+      .sort((a, b) => getRequestTimestamp(b) - getRequestTimestamp(a));
   }, [users]);
 
   const oldPendingUsers = useMemo(() => {
     const cutoff = Date.now() - OLD_PENDING_DAYS * 24 * 60 * 60 * 1000;
     return pendingUsers.filter((u) => {
-      const ts = new Date(u.created_at || 0).getTime();
+      const ts = getRequestTimestamp(u);
       return ts > 0 && ts < cutoff;
     });
   }, [pendingUsers]);
 
-  const resetUsers = useMemo(() => activeUsers.filter((u) => Boolean(u.reset_code)), [activeUsers]);
+  const resetUsers = useMemo(
+    () => users.filter((u) => !isStaffRole(u) && Boolean(u.reset_code)),
+    [users]
+  );
 
   const filteredUsers = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -568,6 +637,8 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
         ? trialUsers
         : filter === "approved"
         ? permanentUsers
+        : filter === "archived"
+        ? archivedUsers
         : filter === "reset"
         ? resetUsers
         : activeUsers;
@@ -579,9 +650,18 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
         String(u.email || "").toLowerCase().includes(q) ||
         String(u.phone || "").toLowerCase().includes(q)
     );
-  }, [users, activeUsers, permanentUsers, trialUsers, pendingUsers, resetUsers, filter, search]);
+  }, [users, activeUsers, permanentUsers, trialUsers, pendingUsers, archivedUsers, resetUsers, filter, search]);
 
-  const pendingSearchHits = 0;
+  const pendingSearchHits = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q || filter === "pending") return 0;
+    return pendingUsers.filter(
+      (u) =>
+        String(u.full_name || "").toLowerCase().includes(q) ||
+        String(u.email || "").toLowerCase().includes(q) ||
+        String(u.phone || "").toLowerCase().includes(q)
+    ).length;
+  }, [search, filter, pendingUsers]);
 
   const formatDate = (dateStr) => {
     if (!dateStr) return null;
@@ -1062,6 +1142,19 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
           >
             Demandes <span className="pill-count">{pendingUsers.length}</span>
           </button>
+          {archivedUsers.length > 0 && (
+            <button
+              className={`user-filter-pill ${filter === "archived" ? "active" : ""}`}
+              onClick={() => setFilter("archived")}
+              style={
+                filter === "archived"
+                  ? { background: "var(--danger)", borderColor: "var(--danger)", color: "#fff" }
+                  : { borderColor: "rgba(239, 68, 68, 0.35)", color: "var(--danger)" }
+              }
+            >
+              Refusés / Révoqués <span className="pill-count">{archivedUsers.length}</span>
+            </button>
+          )}
           {resetUsers.length > 0 && (
             <button
               className={`user-filter-pill ${filter === "reset" ? "active" : ""}`}
@@ -1102,6 +1195,8 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
               ? "Aucun étudiant en période d'essai"
               : filter === "pending"
               ? "Aucune demande en attente"
+              : filter === "archived"
+              ? "Aucun compte refusé ou révoqué"
               : "Aucun étudiant trouvé"}
           </h3>
           <p>
@@ -1111,6 +1206,8 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
               ? "Vous pouvez transférer un étudiant déjà validé via « Passer en essai » ou accorder un essai par e-mail ci-dessus."
               : filter === "pending"
               ? "Toutes les demandes d'inscription ont été traitées."
+              : filter === "archived"
+              ? "Aucun compte refusé, révoqué ou expiré pour le moment."
               : "Aucun étudiant disposant actuellement d'un accès dans cette catégorie."}
           </p>
           {pendingSearchHits > 0 && (
@@ -1304,6 +1401,11 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
 
                     <div className="user-item-date" style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
                       <span>Inscrit le {formatDate(u.created_at)}</span>
+                      {isPending && u.updated_at && u.created_at && new Date(u.updated_at).getTime() - new Date(u.created_at).getTime() > 60_000 && (
+                        <span style={{ color: "var(--primary)", fontWeight: 700 }}>
+                          • Nouvelle demande le {formatDate(u.updated_at)}
+                        </span>
+                      )}
                       {!isTrial && u.approved_at && (
                         <span style={{ color: "var(--success)" }}>• Validé le {formatDate(u.approved_at)}</span>
                       )}

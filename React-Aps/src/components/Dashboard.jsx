@@ -86,15 +86,16 @@ function Dashboard() {
             key: "utilisateurs",
             Icon: Users,
             label: "Accès & Étudiants",
-            badge: pendingCount > 0 ? pendingCount : trialCount,
-            badgeSuffix: pendingCount > 0 ? "demande(s)" : "en essai",
+            badges: [
+              ...(pendingCount > 0 ? [{ count: pendingCount, suffix: "demande(s)", bg: "var(--warning)", color: "black" }] : []),
+              ...(trialCount > 0 ? [{ count: trialCount, suffix: "en essai", bg: "rgba(217, 119, 6, 0.2)", color: "#b45309" }] : []),
+            ],
           },
           {
             key: "inbox",
             Icon: Inbox,
             label: "Messages Élèves",
-            badge: inboxNewCount,
-            badgeSuffix: "nouveau(x)",
+            badges: inboxNewCount > 0 ? [{ count: inboxNewCount, suffix: "nouveau(x)", bg: "var(--warning)", color: "black" }] : [],
           },
         ].map((tab) => (
           <button
@@ -104,21 +105,22 @@ function Dashboard() {
             style={{ position: "relative" }}
           >
             <tab.Icon size={15} /> {tab.label}
-            {tab.badge > 0 && (
+            {tab.badges.map((b) => (
               <span
-                className="badge badge-warning"
+                key={b.suffix}
+                className="badge"
                 style={{
                   marginLeft: 6,
                   padding: "2px 7px",
                   fontSize: "0.72rem",
-                  background: activeTab === tab.key ? "rgba(255,255,255,0.25)" : "var(--warning)",
-                  color: activeTab === tab.key ? "white" : "black",
+                  background: activeTab === tab.key ? "rgba(255,255,255,0.25)" : b.bg,
+                  color: activeTab === tab.key ? "white" : b.color,
                   fontWeight: 800,
                 }}
               >
-                {tab.badge} {tab.badgeSuffix || ""}
+                {b.count} {b.suffix}
               </span>
-            )}
+            ))}
           </button>
         ))}
       </div>
