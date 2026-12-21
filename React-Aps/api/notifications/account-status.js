@@ -4,14 +4,17 @@ import {
   buildBrandedEmailHtml,
   buildOffersHtmlBlock,
   buildOffersPlainText,
+  buildWhatsAppUrl,
   escapeHtml,
   getEmailConfig,
   getSupabaseServerConfig,
+  getTelegramConfig,
   getWhatsAppConfig,
   logNotification,
   readJsonBody,
   sendEmailViaResend,
   sendJson,
+  sendTelegramText,
   sendWhatsAppCloudMessage,
 } from "../_lib/notificationProviders.js";
 
@@ -178,7 +181,7 @@ export default async function handler(req, res) {
       ? [studentName || "Étudiant", studentEmail]
       : [studentName || "Étudiant", `${trialDays} jour${trialDays > 1 ? "s" : ""}`, expiryLabel];
 
-  // Envoi parallèle Email + WhatsApp Cloud API
+  // Envoi parallèle Email + WhatsApp Cloud API (si configuré)
   const [emailRes, whatsappRes] = await Promise.all([
     sendEmailViaResend({ to: studentEmail, subject, text: emailText, html: emailHtml }),
     sendWhatsAppCloudMessage({
@@ -188,6 +191,35 @@ export default async function handler(req, res) {
       templateParams: waTemplateName ? waTemplateParams : [],
     }),
   ]);
+
+  // Mode 0 DH (1-tap) : si WhatsApp Cloud API n'a pas envoyé automatiquement, envoyer un bouton cliquable
+  // directement sur le Telegram du professeur pour ouvrir WhatsApp Business (06 59 04 14 07) en 1 tap.
+  let telegramShortcutSent = false;
+  const tgCfg = getTelegramConfig();
+  if (!whatsappRes.sent && tgCfg.configured && studentPhone) {
+    const shortName = (studentName || studentEmail).split(/\s+/)[0] || "l'étudiant";
+    const waUrl = whatsappRes.waUrl || buildWhatsAppUrl(studentPhone, whatsappText);
+    const tgHtml =
+      `<b>${event === "trial" ? `Période d'essai activée (${trialDays}j)` : "Compte validé"} · Action WhatsApp 1-clic</b>\n` +
+      `Élève : <b>${escapeHtml(studentName || "Étudiant")}</b>\n` +
+      `Email : <code>${escapeHtml(studentEmail)}</code> (${emailRes.sent ? "email envoyé auto ✓" : "email non envoyé"})\n` +
+      `Tél : <code>${escapeHtml(studentPhone)}</code>\n` +
+      (event === "trial" ? `Fin essai : ${escapeHtml(expiryLabel)}\n` : "") +
+      `\nAppuyez sur le bouton ci-dessous pour envoyer le message pré-rempli depuis votre WhatsApp Business :`;
+
+    const tgResults = await Promise.allSettled(
+      tgCfg.chatIds.map((chatId) =>
+        sendTelegramText(tgCfg.token, chatId, tgHtml, {
+          replyMarkup: {
+            inline_keyboard: waUrl
+              ? [[{ text: `📱 Envoyer WhatsApp à ${shortName}`.slice(0, 56), url: waUrl }]]
+              : [],
+          },
+        })
+      )
+    );
+    telegramShortcutSent = tgResults.some((r) => r.status === "fulfilled");
+  }
 
   // Journalisation best-effort
   await Promise.all([
@@ -218,6 +250,7 @@ export default async function handler(req, res) {
     event,
     email: emailRes,
     whatsapp: whatsappRes,
+    telegramShortcutSent,
     whatsappText,
     emailSubject: subject,
     emailBody: emailText,

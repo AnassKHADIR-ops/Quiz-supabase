@@ -1,5 +1,7 @@
 import { checkRateLimit, verifySupabaseRequestUser } from "../_lib/supabaseAuth.js";
 import {
+  PRICING_OFFERS,
+  buildWhatsAppUrl,
   escapeHtml,
   formatWhatsAppDigits,
   getSupabaseServerConfig,
@@ -254,6 +256,11 @@ export default async function handler(req, res) {
 
     let fullHtml = "";
     let parsedImage = null;
+    let waButtonLabel = "";
+    let waPrefillText = "";
+    let dashboardBtnLabel = "Ouvrir le Tableau de bord";
+
+    const shortName = studentName.split(/\s+/)[0] || studentName || "Étudiant";
 
     if (type === "new_signup") {
       fullHtml =
@@ -261,23 +268,45 @@ export default async function handler(req, res) {
         `Élève : <b>${escapeHtml(studentName)}</b>\n` +
         `Email : <code>${escapeHtml(studentEmail)}</code>` +
         buildPhoneLine(studentPhone) +
-        `\nDate : ${escapeHtml(nowLabel)}` +
-        `\n\n<a href="https://quiz.anasskhadir.com/dashboard">Valider ou donner un essai dans le Tableau de bord</a>`;
+        `\nDate : ${escapeHtml(nowLabel)}`;
+      waButtonLabel = `📱 Envoyer WhatsApp à ${shortName}`;
+      waPrefillText =
+        `Bonjour ${studentName},\n\n` +
+        `Activez votre accès CPGE & découvrez nos offres Prépasciences !\n` +
+        `J'ai bien reçu votre inscription sur quiz.anasskhadir.com.\n\n` +
+        `• Live Maths : 300 DH/mois\n` +
+        `• Ressources Maths : 400 DH/an\n` +
+        `• Ressources PC : 400 DH/an\n` +
+        `• Pack Double Maths + PC : 600 DH/an\n` +
+        `Détails : ${PRICING_OFFERS.tarifsUrl}\n\n` +
+        `Souhaitez-vous activer un accès ou une période d'essai ?`;
+      dashboardBtnLabel = "Valider / Donner essai";
     } else if (type === "reapply_access") {
       fullHtml =
         `<b>Redemande d'accès · Maths CPGE</b>\n` +
         `Élève : <b>${escapeHtml(studentName)}</b>\n` +
         `Email : <code>${escapeHtml(studentEmail)}</code>` +
         buildPhoneLine(studentPhone) +
-        `\nDate : ${escapeHtml(nowLabel)}` +
-        `\n\n<a href="https://quiz.anasskhadir.com/dashboard">Traiter la demande dans le Tableau de bord</a>`;
+        `\nDate : ${escapeHtml(nowLabel)}`;
+      waButtonLabel = `📱 Envoyer WhatsApp à ${shortName}`;
+      waPrefillText =
+        `Bonjour ${studentName},\n\n` +
+        `J'ai bien reçu votre nouvelle demande d'accès sur quiz.anasskhadir.com.\n` +
+        `Voici nos offres Prépasciences : ${PRICING_OFFERS.tarifsUrl}\n` +
+        `Dites-moi quelle formule vous souhaitez activer !`;
+      dashboardBtnLabel = "Traiter la demande";
     } else if (type === "password_reset") {
       fullHtml =
         `<b>Demande de code mot de passe oublié</b>\n` +
         `Email : <code>${escapeHtml(studentEmail)}</code>` +
         buildPhoneLine(studentPhone) +
-        `\nDate : ${escapeHtml(nowLabel)}` +
-        `\n\n<a href="https://quiz.anasskhadir.com/dashboard">Voir le code à 6 chiffres dans le Tableau de bord</a>`;
+        `\nDate : ${escapeHtml(nowLabel)}`;
+      waButtonLabel = `📱 Répondre sur WhatsApp`;
+      waPrefillText =
+        `Bonjour,\n\n` +
+        `J'ai bien reçu votre demande de réinitialisation de mot de passe pour ${studentEmail} sur quiz.anasskhadir.com.\n` +
+        `Je vérifie votre compte et vous envoie votre code à 6 chiffres tout de suite.`;
+      dashboardBtnLabel = "Voir le code 6 chiffres";
     } else {
       // student_message (question au professeur)
       const branch = String(body?.branch || "CPGE").slice(0, 60);
@@ -304,15 +333,29 @@ export default async function handler(req, res) {
         ? `\n\n<b>Message :</b>\n${escapeHtml(studentMessage)}`
         : "";
       const photoNote = parsedImage ? `\n\n(Une photo d'exercice est jointe ci-dessous et dans le tableau de bord.)` : "";
-      const footer = `\n\n<a href="https://quiz.anasskhadir.com/dashboard">Répondre dans le tableau de bord</a>`;
 
-      fullHtml = `${header}${msgSection}${photoNote}${footer}`;
+      fullHtml = `${header}${msgSection}${photoNote}`;
+      waButtonLabel = `📱 WhatsApp · Répondre à ${shortName}`;
+      waPrefillText =
+        `Bonjour ${studentName},\n\n` +
+        `J'ai bien reçu votre question de Maths sur quiz.anasskhadir.com. ` +
+        `Je vous réponds ici (et dans l'onglet Tuteur IA → Prof).`;
+      dashboardBtnLabel = "Répondre dans le tableau de bord";
     }
+
+    // Boutons cliquables Telegram (1 clic WhatsApp pré-rempli depuis votre téléphone 06 59 04 14 07 + Dashboard)
+    const inlineRows = [];
+    const waActionUrl = studentPhone ? buildWhatsAppUrl(studentPhone, waPrefillText) : "";
+    if (waActionUrl) {
+      inlineRows.push([{ text: waButtonLabel.slice(0, 56), url: waActionUrl }]);
+    }
+    inlineRows.push([{ text: dashboardBtnLabel, url: "https://quiz.anasskhadir.com/dashboard" }]);
+    const replyMarkup = { inline_keyboard: inlineRows };
 
     // Toujours envoyer le texte EN PREMIER (rapide & fiable), puis la photo en bonus sans bloquer
     const sendResults = await Promise.allSettled(
       cfg.chatIds.map(async (chatId) => {
-        await sendTelegramText(cfg.token, chatId, fullHtml);
+        await sendTelegramText(cfg.token, chatId, fullHtml, { replyMarkup });
         if (parsedImage) {
           await sendTelegramPhoto(
             cfg.token,

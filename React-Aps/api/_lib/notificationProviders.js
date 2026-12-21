@@ -219,13 +219,23 @@ export async function verifyTelegramConnection(cfg = getTelegramConfig()) {
   };
 }
 
-export async function sendTelegramText(token, chatId, htmlText, { parseMode = "HTML" } = {}) {
+export function buildWhatsAppUrl(phone, text = "") {
+  const digits = formatWhatsAppDigits(phone);
+  if (!digits) return "";
+  const encoded = text ? `?text=${encodeURIComponent(String(text).slice(0, 900))}` : "";
+  return `https://wa.me/${digits}${encoded}`;
+}
+
+export async function sendTelegramText(token, chatId, htmlText, { parseMode = "HTML", replyMarkup = null } = {}) {
   const payload = {
     chat_id: chatId,
     text: String(htmlText || "").slice(0, 4050),
     disable_web_page_preview: true,
   };
   if (parseMode) payload.parse_mode = parseMode;
+  if (replyMarkup && typeof replyMarkup === "object") {
+    payload.reply_markup = replyMarkup;
+  }
 
   const res = await fetchWithTimeout(
     `https://api.telegram.org/bot${token}/sendMessage`,
@@ -246,7 +256,7 @@ export async function sendTelegramText(token, chatId, htmlText, { parseMode = "H
         .replace(/&gt;/g, ">")
         .replace(/&quot;/g, '"')
         .replace(/&amp;/g, "&");
-      return sendTelegramText(token, chatId, plain, { parseMode: null });
+      return sendTelegramText(token, chatId, plain, { parseMode: null, replyMarkup });
     }
     throw new Error(explainTelegramError(data?.description || `HTTP ${res.status}`));
   }

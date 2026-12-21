@@ -5,15 +5,18 @@ import {
   buildOffersHtmlBlock,
   buildOffersPlainText,
   buildSupabaseServiceHeaders,
+  buildWhatsAppUrl,
   cleanEnv,
   escapeHtml,
   fetchWithTimeout,
   getEmailConfig,
   getSupabaseServerConfig,
+  getTelegramConfig,
   getWhatsAppConfig,
   logNotification,
   sendEmailViaResend,
   sendJson,
+  sendTelegramText,
   sendWhatsAppCloudMessage,
 } from "../_lib/notificationProviders.js";
 
@@ -279,6 +282,7 @@ export default async function handler(req, res) {
     let whatsappSent = 0;
     const errors = [];
     const waCfg = getWhatsAppConfig();
+    const waShortcutItems = [];
 
     for (const student of pending) {
       if (!student?.email || !String(student.email).includes("@")) continue;
@@ -291,6 +295,7 @@ export default async function handler(req, res) {
       });
 
       // Envoi simultané du même message sur WhatsApp (si WhatsApp Cloud API est configuré et téléphone présent)
+      let sentWaAuto = false;
       if (waCfg.configured && student.phone) {
         const waRes = await sendWhatsAppCloudMessage({
           toPhone: student.phone,
@@ -298,7 +303,10 @@ export default async function handler(req, res) {
           templateName: waCfg.templateJ1,
           templateParams: waCfg.templateJ1 ? [student.full_name || "Étudiant"] : [],
         });
-        if (waRes.sent) whatsappSent += 1;
+        if (waRes.sent) {
+          whatsappSent += 1;
+          sentWaAuto = true;
+        }
         await logNotification({
           userId: student.id,
           recipientPhone: student.phone,
@@ -309,6 +317,20 @@ export default async function handler(req, res) {
           metadata: { source: isCronAuthorized ? "cron" : "manual", mode: waRes.mode || "text" },
           authToken: useServiceRole ? null : bearerToken,
         });
+      }
+
+      // Mode 0 DH : collecter pour envoyer un récapitulatif Telegram avec boutons WhatsApp 1-tap
+      if (!sentWaAuto && student.phone) {
+        const waUrl = buildWhatsAppUrl(student.phone, content.whatsappText);
+        if (waUrl) {
+          waShortcutItems.push({
+            name: String(student.full_name || student.email).trim(),
+            email: student.email,
+            phone: student.phone,
+            emailSent: sendRes.sent,
+            waUrl,
+          });
+        }
       }
 
       if (sendRes.sent) {
@@ -343,11 +365,53 @@ export default async function handler(req, res) {
       }
     }
 
+    // Envoi du récapitulatif Telegram 0 DH avec boutons WhatsApp 1-tap (par lots de 10 boutons max)
+    let telegramDigestSent = 0;
+    const tgCfg = getTelegramConfig();
+    if (tgCfg.configured && waShortcutItems.length > 0) {
+      const chunks = [];
+      for (let i = 0; i < waShortcutItems.length; i += 10) {
+        chunks.push(waShortcutItems.slice(i, i + 10));
+      }
+      for (let c = 0; c < chunks.length; c++) {
+        const chunk = chunks[c];
+        const lines = chunk.map(
+          (item, idx) =>
+            `${c * 10 + idx + 1}. <b>${escapeHtml(item.name)}</b> · <code>${escapeHtml(item.phone)}</code> (${item.emailSent ? "email ✓" : "email ✗"})`
+        );
+        const header =
+          `<b>Relance J+1 — Boutons WhatsApp 1-clic${chunks.length > 1 ? ` (${c + 1}/${chunks.length})` : ""}</b>\n` +
+          `Emails auto envoyés : <b>${sent}</b> / ${pending.length}\n\n` +
+          lines.join("\n") +
+          `\n\nAppuyez sur un bouton ci-dessous pour ouvrir WhatsApp Business avec le message prêt :`;
+
+        const inlineKeyboard = chunk.map((item) => {
+          const shortName = item.name.split(/\s+/)[0] || item.name;
+          return [
+            {
+              text: `📱 Envoyer WhatsApp à ${shortName}`.slice(0, 56),
+              url: item.waUrl,
+            },
+          ];
+        });
+
+        await Promise.allSettled(
+          tgCfg.chatIds.map((chatId) =>
+            sendTelegramText(tgCfg.token, chatId, header, {
+              replyMarkup: { inline_keyboard: inlineKeyboard },
+            })
+          )
+        );
+        telegramDigestSent += chunk.length;
+      }
+    }
+
     return sendJson(res, 200, {
       ok: true,
       processed: pending.length,
       sent,
       whatsappSent,
+      telegramDigestSent,
       failed,
       errors: errors.slice(0, 10),
     });

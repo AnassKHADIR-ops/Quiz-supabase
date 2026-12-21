@@ -103,7 +103,8 @@ export default function NotificationsPanel({ onToast }) {
       const res = await runJ1FollowupCampaign();
       onToast?.(
         `Campagne J+1 : ${res.sent} email(s) envoyé(s)` +
-          (res.whatsappSent ? `, ${res.whatsappSent} WhatsApp envoyé(s)` : "") +
+          (res.whatsappSent ? `, ${res.whatsappSent} WhatsApp auto` : "") +
+          (res.telegramDigestSent ? `, ${res.telegramDigestSent} bouton(s) WhatsApp envoyés sur Telegram` : "") +
           `, ${res.failed} échec(s).`
       );
       if (res.failed > 0 && res.errors?.length) {
@@ -244,8 +245,8 @@ export default function NotificationsPanel({ onToast }) {
                 <MessageCircle size={16} style={{ color: "#16a34a" }} /> WhatsApp (Étudiants)
               </strong>
               <StatusPill
-                ok={Boolean(channels?.whatsapp?.configured)}
-                label={channels?.whatsapp?.configured ? "Cloud API Active" : "1-clic wa.me"}
+                ok={true}
+                label={channels?.whatsapp?.configured ? "Cloud API Active" : "0 DH · 1-tap"}
               />
             </div>
 
@@ -256,7 +257,7 @@ export default function NotificationsPanel({ onToast }) {
                 </>
               ) : (
                 <>
-                  Mode hybride actif : à chaque validation ou essai, un bouton WhatsApp pré-rempli s&apos;affiche en 1 clic. Pour l&apos;envoi 100% automatique sans clic, ajoutez <code>WHATSAPP_CLOUD_TOKEN</code> et <code>WHATSAPP_PHONE_NUMBER_ID</code>.
+                  Mode <strong>0 DH garanti</strong> actif : chaque inscription, validation, essai et relance J+1 envoie un <strong>bouton cliquable « Envoyer WhatsApp »</strong> directement dans votre Telegram (et ici dans le Dashboard), ouvrant votre vrai WhatsApp Business (<strong>06 59 04 14 07</strong>) avec le message prêt.
                 </>
               )}
             </div>
