@@ -1,4 +1,5 @@
 import { supabase } from "./lib/supabase.js";
+import { triggerTelegramEvent } from "./services/notificationService.js";
 
 function message(error) {
   if (!error) return "Une erreur est survenue. Réessayez.";
@@ -86,6 +87,12 @@ export const authApi = {
       options: { data: metadata },
     });
     if (error) throw new Error(message(error));
+    // Alerte Telegram immédiate (non bloquante) pour chaque nouvelle inscription
+    triggerTelegramEvent("new_signup", {
+      studentName: cleanName,
+      studentEmail: cleanEmail,
+      studentPhone: cleanPhone,
+    }).catch(() => {});
     if (!data.session) {
       throw new Error("Votre inscription a été enregistrée. Elle est en attente d'approbation par l'administrateur.");
     }
@@ -97,11 +104,20 @@ export const authApi = {
     if (error) throw new Error(message(error));
     return authApi.fetchProfileForUser(data.user);
   },
-  requestPasswordReset: (email, phone = "") =>
-    rpc("request_password_reset", {
-      p_email: (email || "").trim().toLowerCase(),
-      p_phone: (phone || "").trim() || null,
-    }),
+  async requestPasswordReset(email, phone = "") {
+    const cleanEmail = (email || "").trim().toLowerCase();
+    const cleanPhone = (phone || "").trim();
+    const res = await rpc("request_password_reset", {
+      p_email: cleanEmail,
+      p_phone: cleanPhone || null,
+    });
+    // Alerte Telegram immédiate pour la demande de réinitialisation
+    triggerTelegramEvent("password_reset", {
+      studentEmail: res?.email || cleanEmail,
+      studentPhone: cleanPhone,
+    }).catch(() => {});
+    return res;
+  },
   confirmPasswordReset: (email, code, newPassword) =>
     rpc("confirm_password_reset", {
       p_email: (email || "").trim().toLowerCase(),
@@ -111,14 +127,14 @@ export const authApi = {
   async fetchProfileForUser(supabaseUser) {
     if (!supabaseUser) throw new Error("Session expirée. Connectez-vous de nouveau.");
 
-    // Query profiles (including trial columns when migrated; safe fallback if not yet migrated)
+    // Query profiles (including phone + trial columns when migrated; safe fallback if not yet migrated)
     let { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("id, full_name, email, role, status, approved_at, revoked_at, trial_started_at, trial_expires_at, trial_days, created_at, updated_at")
+      .select("id, full_name, email, phone, role, status, approved_at, revoked_at, trial_started_at, trial_expires_at, trial_days, created_at, updated_at")
       .eq("id", supabaseUser.id)
       .maybeSingle();
 
-    if (profileError && String(profileError.message || "").includes("trial_")) {
+    if (profileError && (String(profileError.message || "").includes("trial_") || String(profileError.message || "").includes("phone"))) {
       const fallback = await supabase
         .from("profiles")
         .select("id, full_name, email, role, status, approved_at, revoked_at, created_at, updated_at")
@@ -166,6 +182,7 @@ export const authApi = {
       id: supabaseUser.id,
       name: profile?.full_name || supabaseUser.user_metadata?.full_name || supabaseUser.email?.split("@")[0] || "Étudiant",
       email: profile?.email || supabaseUser.email,
+      phone: profile?.phone || supabaseUser.user_metadata?.phone || "",
       role,
       status,
       approved_at: profile?.approved_at || null,
@@ -180,7 +197,15 @@ export const authApi = {
 
     return { user: resolvedUser };
   },
-  reapplyAccess: () => rpc("request_user_access"),
+  async reapplyAccess() {
+    const res = await rpc("request_user_access");
+    triggerTelegramEvent("reapply_access", {
+      studentName: res?.full_name || "",
+      studentEmail: res?.email || "",
+      studentPhone: res?.phone || "",
+    }).catch(() => {});
+    return res;
+  },
   async me() {
     if (inFlightMePromise) {
       return inFlightMePromise;

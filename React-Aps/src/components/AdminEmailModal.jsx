@@ -286,7 +286,7 @@ export default function AdminEmailModal({
                   fontSize: "0.74rem",
                 }}
               >
-                Tarif : {PROF_INFO.annualPrice}
+                Tarifs : Live 300 DH/mois · Ressources 400–600 DH/an
               </span>
             </div>
 

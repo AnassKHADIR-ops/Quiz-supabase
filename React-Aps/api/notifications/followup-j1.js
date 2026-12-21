@@ -1,0 +1,284 @@
+import { verifySupabaseRequestUser } from "../_lib/supabaseAuth.js";
+import {
+  PRICING_OFFERS,
+  buildBrandedEmailHtml,
+  buildOffersHtmlBlock,
+  buildOffersPlainText,
+  buildSupabaseServiceHeaders,
+  cleanEnv,
+  escapeHtml,
+  fetchWithTimeout,
+  getEmailConfig,
+  getSupabaseServerConfig,
+  logNotification,
+  sendEmailViaResend,
+  sendJson,
+} from "../_lib/notificationProviders.js";
+
+function buildJ1EmailContent(student) {
+  const name = String(student?.full_name || "").trim();
+  const salutation = name ? `Bonjour ${name},` : "Bonjour,";
+  const subject = "📌 Rappel J+1 — Activez votre accès CPGE & nos offres Prépasciences";
+
+  const text = [
+    salutation,
+    "",
+    `Merci de vous être inscrit(e) hier sur notre plateforme d'excellence en Mathématiques CPGE (${PRICING_OFFERS.platformUrl}) !`,
+    "",
+    "Pour vous accompagner efficacement vers la réussite de vos concours (CNC Maroc, Mines-Ponts, Centrale-Supélec, CCINP, X-ENS), voici nos formules officielles Prépasciences :",
+    "",
+    buildOffersPlainText(),
+    "",
+    "Pour activer votre accès complet ou demander une période d'essai, répondez directement sur WhatsApp :",
+    `👉 WhatsApp direct : ${PRICING_OFFERS.profWhatsappUrl} (${PRICING_OFFERS.profPhone})`,
+    "",
+    "Bien cordialement,",
+    "Professeur Anass KHADIR",
+    `Email : ${PRICING_OFFERS.profEmail}`,
+  ].join("\n");
+
+  const html = buildBrandedEmailHtml({
+    title: "Bienvenue sur la plateforme CPGE Maths !",
+    preheader: "Découvrez nos offres Prépasciences (Live 300 DH/mois, Ressources 400–600 DH/an).",
+    bodyParagraphs: [
+      escapeHtml(salutation),
+      `Merci de vous être inscrit(e) hier sur notre plateforme de Mathématiques CPGE (<strong>quiz.anasskhadir.com</strong>) !`,
+      "Avez-vous eu l'occasion d'explorer nos ressources ? Pour activer votre accès complet ou demander une période d'essai, vous pouvez choisir la formule adaptée à vos objectifs ci-dessous.",
+    ],
+    highlightBox: {
+      title: "Formules & Tarifs officiels Prépasciences (Spé 2026-2027)",
+      html: buildOffersHtmlBlock(),
+    },
+    ctaLabel: "Voir les offres & tarifs Prépasciences",
+    ctaUrl: PRICING_OFFERS.tarifsUrl,
+  });
+
+  return { subject, text, html };
+}
+
+async function fetchPendingStudentsWithServiceRole(sb, limit = 50) {
+  const cutoffIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const url =
+    `${sb.url}/rest/v1/profiles` +
+    `?role=eq.student` +
+    `&followup_j1_sent_at=is.null` +
+    `&created_at=lte.${encodeURIComponent(cutoffIso)}` +
+    `&select=id,full_name,email,phone,status,created_at` +
+    `&order=created_at.asc` +
+    `&limit=${limit}`;
+
+  const res = await fetchWithTimeout(
+    url,
+    {
+      headers: buildSupabaseServiceHeaders(sb.serviceRoleKey, {
+        Accept: "application/json",
+      }),
+    },
+    8000
+  );
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    if (/followup_j1_sent_at/i.test(errText)) {
+      throw new Error(
+        "Colonne followup_j1_sent_at manquante. Exécutez la migration SQL 20261221000000_notifications_system.sql dans Supabase."
+      );
+    }
+    throw new Error(`Erreur Supabase profiles (${res.status}) : ${errText.slice(0, 200)}`);
+  }
+
+  const rows = await res.json().catch(() => []);
+  return Array.isArray(rows) ? rows : [];
+}
+
+async function markSentWithServiceRole(sb, userId) {
+  await fetchWithTimeout(
+    `${sb.url}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}`,
+    {
+      method: "PATCH",
+      headers: buildSupabaseServiceHeaders(sb.serviceRoleKey, {
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      }),
+      body: JSON.stringify({
+        followup_j1_sent_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      }),
+    },
+    6000
+  );
+}
+
+async function fetchPendingStudentsWithStaffJwt(sb, token, limit = 50) {
+  const res = await fetchWithTimeout(
+    `${sb.url}/rest/v1/rpc/get_pending_j1_followups`,
+    {
+      method: "POST",
+      headers: {
+        apikey: sb.anonKey,
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ p_limit: limit }),
+    },
+    8000
+  );
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    if (/get_pending_j1_followups/i.test(errText)) {
+      throw new Error(
+        "Fonction get_pending_j1_followups manquante. Exécutez la migration SQL 20261221000000_notifications_system.sql dans Supabase."
+      );
+    }
+    throw new Error(`Erreur Supabase RPC (${res.status}) : ${errText.slice(0, 200)}`);
+  }
+
+  const rows = await res.json().catch(() => []);
+  return Array.isArray(rows) ? rows : [];
+}
+
+async function markSentWithStaffJwt(sb, token, userId) {
+  await fetchWithTimeout(
+    `${sb.url}/rest/v1/rpc/mark_j1_followup_sent`,
+    {
+      method: "POST",
+      headers: {
+        apikey: sb.anonKey,
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ p_user_id: userId }),
+    },
+    6000
+  );
+}
+
+export default async function handler(req, res) {
+  const sb = getSupabaseServerConfig();
+  const emailCfg = getEmailConfig();
+  const cronSecret = cleanEnv(process.env.CRON_SECRET);
+  const authHeader = String(req.headers?.authorization || req.headers?.Authorization || "");
+  const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+
+  const isCronAuthorized = Boolean(cronSecret && bearerToken && bearerToken === cronSecret);
+
+  let isStaff = false;
+  if (!isCronAuthorized && bearerToken) {
+    const auth = await verifySupabaseRequestUser(req);
+    isStaff = Boolean(auth.authenticated && auth.isStaff);
+  }
+
+  if (!isCronAuthorized && !isStaff) {
+    return sendJson(res, 401, { ok: false, error: "Autorisation CRON ou Professeur requise." });
+  }
+
+  const urlObj = new URL(req.url || "/", "http://localhost");
+  const mode = urlObj.searchParams.get("mode") || "";
+
+  // GET ?mode=list (utilisé par le Tableau de bord Professeur pour prévisualiser les emails J+1 en attente)
+  if (req.method === "GET" && mode === "list") {
+    if (!isStaff) {
+      return sendJson(res, 403, { ok: false, error: "Accès réservé au professeur." });
+    }
+    try {
+      const pending = sb.hasServiceRole
+        ? await fetchPendingStudentsWithServiceRole(sb, 100)
+        : await fetchPendingStudentsWithStaffJwt(sb, bearerToken, 100);
+      return sendJson(res, 200, {
+        ok: true,
+        emailConfigured: emailCfg.configured,
+        hasServiceRole: sb.hasServiceRole,
+        hasCronSecret: Boolean(cronSecret),
+        count: pending.length,
+        students: pending,
+      });
+    } catch (err) {
+      return sendJson(res, 500, { ok: false, error: err.message });
+    }
+  }
+
+  // Exécution de la campagne J+1 : GET (Vercel Cron) ou POST (bouton manuel Dashboard)
+  if (req.method !== "GET" && req.method !== "POST") {
+    return sendJson(res, 405, { ok: false, error: "Méthode non autorisée." });
+  }
+
+  if (!emailCfg.configured) {
+    return sendJson(res, 503, {
+      ok: false,
+      configured: false,
+      error: "RESEND_API_KEY manquant côté serveur. Ajoutez RESEND_API_KEY et EMAIL_FROM dans Vercel → Environment Variables.",
+    });
+  }
+
+  if (isCronAuthorized && !sb.hasServiceRole) {
+    return sendJson(res, 503, {
+      ok: false,
+      error: "SUPABASE_SERVICE_ROLE_KEY manquant côté serveur pour l'exécution automatique du Cron J+1.",
+    });
+  }
+
+  try {
+    const useServiceRole = sb.hasServiceRole;
+    const pending = useServiceRole
+      ? await fetchPendingStudentsWithServiceRole(sb, 50)
+      : await fetchPendingStudentsWithStaffJwt(sb, bearerToken, 50);
+
+    let sent = 0;
+    let failed = 0;
+    const errors = [];
+
+    for (const student of pending) {
+      if (!student?.email || !String(student.email).includes("@")) continue;
+      const content = buildJ1EmailContent(student);
+      const sendRes = await sendEmailViaResend({
+        to: student.email,
+        subject: content.subject,
+        text: content.text,
+        html: content.html,
+      });
+
+      if (sendRes.sent) {
+        sent += 1;
+        if (useServiceRole) {
+          await markSentWithServiceRole(sb, student.id).catch(() => {});
+        } else {
+          await markSentWithStaffJwt(sb, bearerToken, student.id).catch(() => {});
+        }
+        await logNotification({
+          userId: student.id,
+          recipientEmail: student.email,
+          channel: "email",
+          eventType: "followup_j1",
+          status: "sent",
+          metadata: { source: isCronAuthorized ? "cron" : "manual" },
+          authToken: useServiceRole ? null : bearerToken,
+        });
+      } else {
+        failed += 1;
+        errors.push({ email: student.email, error: sendRes.error });
+        await logNotification({
+          userId: student.id,
+          recipientEmail: student.email,
+          channel: "email",
+          eventType: "followup_j1",
+          status: "failed",
+          errorMessage: sendRes.error,
+          metadata: { source: isCronAuthorized ? "cron" : "manual" },
+          authToken: useServiceRole ? null : bearerToken,
+        });
+      }
+    }
+
+    return sendJson(res, 200, {
+      ok: true,
+      processed: pending.length,
+      sent,
+      failed,
+      errors: errors.slice(0, 10),
+    });
+  } catch (err) {
+    console.error("[api/notifications/followup-j1] error:", err);
+    return sendJson(res, 500, { ok: false, error: err.message || "Erreur lors de l'envoi J+1." });
+  }
+}

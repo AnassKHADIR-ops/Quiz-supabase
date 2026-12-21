@@ -56,6 +56,9 @@ export default function ProfessorAiInboxPanel({ onNewCountChange, onToast }) {
     configured: false,
     hasToken: false,
     hasChatId: false,
+    verified: false,
+    botUsername: "",
+    error: "",
   });
   const [testingTelegram, setTestingTelegram] = useState(false);
 
@@ -79,17 +82,28 @@ export default function ProfessorAiInboxPanel({ onNewCountChange, onToast }) {
 
   useEffect(() => {
     loadInbox();
-    fetchTelegramStatus()
+    fetchTelegramStatus(true)
       .then((res) =>
         setTelegramStatus({
           loading: false,
           configured: Boolean(res?.configured),
           hasToken: Boolean(res?.hasToken),
           hasChatId: Boolean(res?.hasChatId),
+          verified: Boolean(res?.verification?.ok),
+          botUsername: res?.verification?.bot?.username || "",
+          error: res?.verification?.error || res?.error || "",
         })
       )
       .catch(() =>
-        setTelegramStatus({ loading: false, configured: false, hasToken: false, hasChatId: false })
+        setTelegramStatus({
+          loading: false,
+          configured: false,
+          hasToken: false,
+          hasChatId: false,
+          verified: false,
+          botUsername: "",
+          error: "Impossible de joindre /api/telegram/notify",
+        })
       );
   }, [loadInbox]);
 
@@ -280,9 +294,13 @@ export default function ProfessorAiInboxPanel({ onNewCountChange, onToast }) {
               <strong>Notifications Telegram (@BotFather) : </strong>
               {telegramStatus.loading ? (
                 <span style={{ color: "var(--text-muted)" }}>Vérification…</span>
-              ) : telegramStatus.configured ? (
+              ) : telegramStatus.configured && telegramStatus.verified ? (
                 <span style={{ color: "#0284c7", fontWeight: 700 }}>
-                  Actives (alertes instantanées à chaque message élève)
+                  Actives &amp; vérifiées{telegramStatus.botUsername ? ` (@${telegramStatus.botUsername})` : ""} — alertes instantanées à chaque demande
+                </span>
+              ) : telegramStatus.configured ? (
+                <span style={{ color: "#b45309", fontWeight: 700 }}>
+                  Variables présentes mais erreur détectée : {telegramStatus.error || "échec de vérification"}
                 </span>
               ) : (
                 <span style={{ color: "#b45309", fontWeight: 700 }}>

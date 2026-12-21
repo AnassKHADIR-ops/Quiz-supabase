@@ -23,7 +23,13 @@ import {
 } from "./Icon.jsx";
 import AdminEmailModal from "./AdminEmailModal.jsx";
 import { WhatsAppIcon } from "./WhatsAppContactButton.jsx";
-import { openGmailDirectly, EMAIL_TEMPLATES } from "../utils/emailTemplates.js";
+import {
+  openGmailDirectly,
+  EMAIL_TEMPLATES,
+  buildAccountValidatedWhatsAppText,
+  buildTrialGrantedWhatsAppText,
+} from "../utils/emailTemplates.js";
+import { notifyStudentAccountStatus } from "../services/notificationService.js";
 
 const CACHE_KEY = "ak_cached_admin_users_v3";
 const TRIAL_PRESET_DAYS = [2, 3, 5, 7, 14, 30];
@@ -145,6 +151,7 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
   const realtimeTimerRef = useRef(null);
   const [actionId, setActionId] = useState(null);
   const [feedback, setFeedback] = useState(null);
+  const [lastNotification, setLastNotification] = useState(null);
   const [emailModalUser, setEmailModalUser] = useState(null);
   const [emailTemplateId, setEmailTemplateId] = useState("adhesion");
 
@@ -296,6 +303,44 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
     setTimeout(() => setFeedback(null), 5000);
   };
 
+  // Envoi automatique Email + WhatsApp lors d'une validation ou d'un essai
+  const dispatchAccountNotification = async ({ user, event, trialDays = null, trialExpiresAt = null }) => {
+    const fullName = user?.full_name || user?.name || "";
+    const email = user?.email || "";
+    const phone = user?.phone || "";
+    const fallbackWaText =
+      event === "trial"
+        ? buildTrialGrantedWhatsAppText({ name: fullName, email, days: trialDays || 7, expiresAt: trialExpiresAt })
+        : buildAccountValidatedWhatsAppText({ name: fullName, email });
+    const fallbackWaUrl = buildStudentWhatsAppUrl(phone, fallbackWaText);
+    const emailTpl = event === "trial" ? EMAIL_TEMPLATES.trial_granted : EMAIL_TEMPLATES.account_approved;
+
+    const result = await notifyStudentAccountStatus({
+      userId: user?.id,
+      fullName,
+      email,
+      phone,
+      event,
+      trialDays,
+      trialExpiresAt,
+    });
+
+    setLastNotification({
+      event,
+      fullName: fullName || email,
+      email,
+      phone,
+      trialDays,
+      emailSent: Boolean(result?.email?.sent),
+      emailError: result?.email?.error || "",
+      emailSubject: result?.emailSubject || emailTpl.getSubject(fullName),
+      emailBody: result?.emailBody || emailTpl.getBody(fullName),
+      whatsappSent: Boolean(result?.whatsapp?.sent),
+      whatsappError: result?.whatsapp?.error || "",
+      whatsappUrl: result?.whatsapp?.waUrl || fallbackWaUrl,
+    });
+  };
+
   // Activation rapide par e-mail (Définitif OU Essai temporaire avec révocation automatique)
   const handleQuickActivateByEmail = async (e) => {
     e.preventDefault();
@@ -312,10 +357,20 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
         notify(
           `Essai de ${days} jour${days > 1 ? "s" : ""} activé pour ${res?.full_name || clean} (révocation automatique à l'échéance).`
         );
+        dispatchAccountNotification({
+          user: { id: res?.id, full_name: res?.full_name, email: res?.email || clean, phone: res?.phone || "" },
+          event: "trial",
+          trialDays: days,
+          trialExpiresAt: res?.trial_expires_at || new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString(),
+        }).catch(() => {});
         setFilter("trial");
       } else {
         const approved = await usersApi.quickApproveByEmail(clean);
         notify(`Accès définitif validé avec succès pour ${approved?.full_name || clean} !`);
+        dispatchAccountNotification({
+          user: { id: approved?.id, full_name: approved?.full_name, email: approved?.email || clean, phone: approved?.phone || "" },
+          event: "approved",
+        }).catch(() => {});
       }
       setQuickEmail("");
       await fetchUsers(false);
@@ -366,9 +421,18 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
         onPendingCountChange?.(next.filter((u) => !isStaffRole(u) && u.status === "pending").length);
         return next;
       });
+      const resolvedExpiry =
+        updated?.trial_expires_at ||
+        new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
       notify(
         `${target.full_name || target.email} a été transféré(e) en essai pour ${days} jour${days > 1 ? "s" : ""} (révocation auto à la fin).`
       );
+      dispatchAccountNotification({
+        user: target,
+        event: "trial",
+        trialDays: days,
+        trialExpiresAt: resolvedExpiry,
+      }).catch(() => {});
       handleCloseTrialModal();
     } catch (err) {
       notify(err.message, "error");
@@ -401,6 +465,10 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
         return next;
       });
       notify(`Accès définitif validé pour ${user.full_name || user.email} !`);
+      dispatchAccountNotification({
+        user,
+        event: "approved",
+      }).catch(() => {});
     } catch (err) {
       notify(err.message, "error");
     } finally {
@@ -711,6 +779,81 @@ export default function UserAccessManager({ onPendingCountChange, onTrialCountCh
           }}
         >
           {feedback.text}
+        </div>
+      )}
+
+      {lastNotification && (
+        <div
+          style={{
+            marginBottom: 16,
+            padding: "14px 16px",
+            borderRadius: 14,
+            background: "linear-gradient(135deg, rgba(16, 185, 129, 0.08), rgba(37, 211, 102, 0.06))",
+            border: "1px solid rgba(16, 185, 129, 0.35)",
+            display: "flex",
+            flexDirection: "column",
+            gap: 10,
+          }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+            <div style={{ fontWeight: 800, fontSize: "0.88rem", color: "var(--text)" }}>
+              Notification étudiant ({lastNotification.event === "trial" ? `Essai ${lastNotification.trialDays}j` : "Compte validé"}) — {lastNotification.fullName}
+            </div>
+            <button
+              type="button"
+              onClick={() => setLastNotification(null)}
+              style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer", padding: 2 }}
+              aria-label="Fermer"
+            >
+              <X size={16} />
+            </button>
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", fontSize: "0.8rem" }}>
+            <span style={{ fontWeight: 700, color: lastNotification.emailSent ? "#15803d" : "#b45309" }}>
+              Email : {lastNotification.emailSent ? "Envoyé automatiquement" : `Non envoyé auto${lastNotification.emailError ? ` (${lastNotification.emailError.slice(0, 60)})` : ""}`}
+            </span>
+            <span style={{ color: "var(--border)" }}>|</span>
+            <span style={{ fontWeight: 700, color: lastNotification.whatsappSent ? "#15803d" : "#b45309" }}>
+              WhatsApp : {lastNotification.whatsappSent ? "Envoyé automatiquement" : "À envoyer en 1 clic"}
+            </span>
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {!lastNotification.whatsappSent && (
+              <a
+                href={lastNotification.whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-sm"
+                style={{
+                  background: "linear-gradient(135deg, #25D366, #128C7E)",
+                  color: "#fff",
+                  border: "none",
+                  fontWeight: 700,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                }}
+              >
+                <WhatsAppIcon size={14} /> Envoyer sur WhatsApp
+              </a>
+            )}
+            {!lastNotification.emailSent && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() =>
+                  openGmailDirectly({
+                    to: lastNotification.email,
+                    subject: lastNotification.emailSubject,
+                    body: lastNotification.emailBody,
+                  })
+                }
+                style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 700 }}
+              >
+                <Mail size={14} /> Envoyer par Gmail
+              </button>
+            )}
+          </div>
         </div>
       )}
 

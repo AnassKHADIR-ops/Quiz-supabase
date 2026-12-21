@@ -32,6 +32,30 @@ function localVercelApiPlugin() {
           res.end(JSON.stringify({ ok: false, error: "Erreur locale /api/telegram/notify" }));
         }
       });
+
+      server.middlewares.use("/api/notifications/account-status", async (req, res) => {
+        try {
+          const mod = await import("./api/notifications/account-status.js");
+          await mod.default(req, res);
+        } catch (err) {
+          console.error("[vite-dev /api/notifications/account-status] error:", err);
+          res.statusCode = 500;
+          res.setHeader("Content-Type", "application/json; charset=utf-8");
+          res.end(JSON.stringify({ ok: false, error: "Erreur locale /api/notifications/account-status" }));
+        }
+      });
+
+      server.middlewares.use("/api/notifications/followup-j1", async (req, res) => {
+        try {
+          const mod = await import("./api/notifications/followup-j1.js");
+          await mod.default(req, res);
+        } catch (err) {
+          console.error("[vite-dev /api/notifications/followup-j1] error:", err);
+          res.statusCode = 500;
+          res.setHeader("Content-Type", "application/json; charset=utf-8");
+          res.end(JSON.stringify({ ok: false, error: "Erreur locale /api/notifications/followup-j1" }));
+        }
+      });
     },
   };
 }
@@ -47,6 +71,14 @@ export default defineConfig(({ mode }) => {
     "AI_STUDENT_DAILY_LIMIT",
     "TELEGRAM_BOT_TOKEN",
     "TELEGRAM_CHAT_ID",
+    "RESEND_API_KEY",
+    "EMAIL_FROM",
+    "EMAIL_REPLY_TO",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "CRON_SECRET",
+    "WHATSAPP_CLOUD_TOKEN",
+    "WHATSAPP_PHONE_NUMBER_ID",
+    "WHATSAPP_GRAPH_VERSION",
     "VITE_SUPABASE_URL",
     "VITE_SUPABASE_ANON_KEY",
   ]) {

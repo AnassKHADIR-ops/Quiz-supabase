@@ -159,6 +159,7 @@ export function AuthProvider({ children }) {
                 ...prev,
                 name: payload.new.full_name || prev.name,
                 email: payload.new.email || prev.email,
+                phone: payload.new.phone ?? prev.phone ?? "",
                 role: payload.new.role || prev.role,
                 status: nextStatus,
                 approved_at: payload.new.approved_at,

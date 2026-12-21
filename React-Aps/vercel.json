@@ -19,6 +19,12 @@
       ]
     }
   ],
+  "crons": [
+    {
+      "path": "/api/notifications/followup-j1",
+      "schedule": "0 9 * * *"
+    }
+  ],
   "rewrites": [
     { "source": "/((?!api/|assets/|images/|pdfs/|favicon).*)", "destination": "/index.html" }
   ]

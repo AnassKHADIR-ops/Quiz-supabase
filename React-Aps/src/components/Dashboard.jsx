@@ -3,10 +3,12 @@ import {
   AlertTriangle,
   CheckCircle,
   Inbox,
+  ShieldCheck,
   Users,
 } from "./Icon.jsx";
 import UserAccessManager from "./UserAccessManager.jsx";
 import ProfessorAiInboxPanel from "./ai/ProfessorAiInboxPanel.jsx";
+import NotificationsPanel from "./NotificationsPanel.jsx";
 import { fetchTeacherInbox } from "../services/aiTutorService.js";
 
 /* ─────────────────────────────────────────
@@ -97,6 +99,12 @@ function Dashboard() {
             label: "Messages Élèves",
             badges: inboxNewCount > 0 ? [{ count: inboxNewCount, suffix: "nouveau(x)", bg: "var(--warning)", color: "black" }] : [],
           },
+          {
+            key: "notifications",
+            Icon: ShieldCheck,
+            label: "Notifications",
+            badges: [],
+          },
         ].map((tab) => (
           <button
             key={tab.key}
@@ -149,8 +157,10 @@ function Dashboard() {
             onTrialCountChange={setTrialCount}
           />
         </div>
-      ) : (
+      ) : activeTab === "inbox" ? (
         <ProfessorAiInboxPanel onNewCountChange={setInboxNewCount} onToast={showToast} />
+      ) : (
+        <NotificationsPanel onToast={showToast} />
       )}
     </div>
   );

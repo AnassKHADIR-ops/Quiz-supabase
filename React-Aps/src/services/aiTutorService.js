@@ -229,8 +229,10 @@ export async function submitProfessorEscalation({
     throw new Error(error.message || "Impossible d'envoyer votre message au professeur.");
   }
 
-  // Notification instantanée sur Telegram (attendue avec timeout court pour garantir l'envoi sur Vercel)
+  // Notification instantanée sur Telegram (attendue avec timeout généreux pour garantir l'envoi sur Vercel)
   let telegramSent = false;
+  let telegramError = null;
+  let telegramConfigured = null;
   try {
     const tgRes = await Promise.race([
       notifyTelegramStudentMessage({
@@ -243,17 +245,22 @@ export async function submitProfessorEscalation({
         studentMessage: payload.student_message,
         imageDataUrl: payload.image_data_url,
       }),
-      new Promise((resolve) => setTimeout(() => resolve({ ok: false, timeout: true }), 4500)),
+      new Promise((resolve) =>
+        setTimeout(() => resolve({ ok: false, sent: false, timeout: true, error: "Délai Telegram dépassé." }), 8000)
+      ),
     ]);
     telegramSent = Boolean(tgRes?.sent);
-    if (!telegramSent && tgRes && !tgRes.timeout) {
+    telegramConfigured = typeof tgRes?.configured === "boolean" ? tgRes.configured : null;
+    if (!telegramSent) {
+      telegramError = tgRes?.error || null;
       console.warn("[Telegram notify] non envoyé :", tgRes);
     }
   } catch (tgErr) {
-    console.warn("[Telegram notify] erreur :", tgErr?.message || tgErr);
+    telegramError = tgErr?.message || "Erreur Telegram";
+    console.warn("[Telegram notify] erreur :", telegramError);
   }
 
-  return { ...payload, telegramSent };
+  return { ...payload, telegramSent, telegramConfigured, telegramError };
 }
 
 export async function notifyTelegramStudentMessage(details) {
@@ -273,10 +280,10 @@ export async function notifyTelegramStudentMessage(details) {
   return res.json().catch(() => ({ ok: res.ok }));
 }
 
-export async function fetchTelegramStatus() {
+export async function fetchTelegramStatus(verify = true) {
   const token = await getAccessToken();
   if (!token) return { ok: false, configured: false };
-  const res = await fetch("/api/telegram/notify", {
+  const res = await fetch(`/api/telegram/notify${verify ? "?verify=1" : ""}`, {
     method: "GET",
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
