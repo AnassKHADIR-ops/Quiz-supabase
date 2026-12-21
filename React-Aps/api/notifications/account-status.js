@@ -12,7 +12,7 @@ import {
   readJsonBody,
   sendEmailViaResend,
   sendJson,
-  sendWhatsAppCloudText,
+  sendWhatsAppCloudMessage,
 } from "../_lib/notificationProviders.js";
 
 function formatExpiry(dateStr) {
@@ -171,10 +171,22 @@ export default async function handler(req, res) {
       `Pr. Anass Khadir`;
   }
 
+  const waCfg = getWhatsAppConfig();
+  const waTemplateName = event === "approved" ? waCfg.templateApproved : waCfg.templateTrial;
+  const waTemplateParams =
+    event === "approved"
+      ? [studentName || "Étudiant", studentEmail]
+      : [studentName || "Étudiant", `${trialDays} jour${trialDays > 1 ? "s" : ""}`, expiryLabel];
+
   // Envoi parallèle Email + WhatsApp Cloud API
   const [emailRes, whatsappRes] = await Promise.all([
     sendEmailViaResend({ to: studentEmail, subject, text: emailText, html: emailHtml }),
-    sendWhatsAppCloudText({ toPhone: studentPhone, text: whatsappText }),
+    sendWhatsAppCloudMessage({
+      toPhone: studentPhone,
+      text: whatsappText,
+      templateName: waTemplateName,
+      templateParams: waTemplateName ? waTemplateParams : [],
+    }),
   ]);
 
   // Journalisation best-effort

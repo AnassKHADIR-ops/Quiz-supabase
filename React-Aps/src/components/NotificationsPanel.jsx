@@ -20,6 +20,7 @@ import { sendTelegramTestAlert } from "../services/aiTutorService.js";
 import {
   EMAIL_TEMPLATES,
   PROF_INFO,
+  buildWhatsAppDirectUrl,
   openGmailDirectly,
 } from "../utils/emailTemplates.js";
 
@@ -100,7 +101,11 @@ export default function NotificationsPanel({ onToast }) {
     setError("");
     try {
       const res = await runJ1FollowupCampaign();
-      onToast?.(`Campagne J+1 terminée : ${res.sent} envoyé(s), ${res.failed} échec(s).`);
+      onToast?.(
+        `Campagne J+1 : ${res.sent} email(s) envoyé(s)` +
+          (res.whatsappSent ? `, ${res.whatsappSent} WhatsApp envoyé(s)` : "") +
+          `, ${res.failed} échec(s).`
+      );
       if (res.failed > 0 && res.errors?.length) {
         setError(`Certains envois ont échoué : ${res.errors.map((e) => `${e.email} (${e.error})`).join(", ")}`);
       }
@@ -314,19 +319,43 @@ export default function NotificationsPanel({ onToast }) {
                     Inscrit le {new Date(st.created_at).toLocaleString("fr-FR")} · Statut : {st.status}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() =>
-                    openGmailDirectly({
-                      to: st.email,
-                      subject: EMAIL_TEMPLATES.followup_j1.getSubject(st.full_name),
-                      body: EMAIL_TEMPLATES.followup_j1.getBody(st.full_name),
-                    })
-                  }
-                >
-                  <Mail size={13} /> Gmail 1-clic
-                </button>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {st.phone && (
+                    <a
+                      href={buildWhatsAppDirectUrl(
+                        st.phone,
+                        EMAIL_TEMPLATES.followup_j1.getBody(st.full_name)
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn-sm"
+                      style={{
+                        background: "linear-gradient(135deg, #25D366, #128C7E)",
+                        color: "#fff",
+                        border: "none",
+                        fontWeight: 700,
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 5,
+                      }}
+                    >
+                      <MessageCircle size={13} /> WhatsApp
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() =>
+                      openGmailDirectly({
+                        to: st.email,
+                        subject: EMAIL_TEMPLATES.followup_j1.getSubject(st.full_name),
+                        body: EMAIL_TEMPLATES.followup_j1.getBody(st.full_name),
+                      })
+                    }
+                  >
+                    <Mail size={13} /> Gmail 1-clic
+                  </button>
+                </div>
               </div>
             ))}
           </div>

@@ -151,13 +151,15 @@ Plateforme : ${PROF_INFO.platformUrl}`;
 
   followup_j1: {
     id: "followup_j1",
-    title: "Suivi J+1 (24h après inscription)",
-    getSubject: () => `📌 Rappel J+1 — Activez votre accès CPGE & découvrez nos offres Prépasciences`,
+    title: "Activez votre accès CPGE & découvrez nos offres Prépasciences",
+    getSubject: () => `Activez votre accès CPGE & découvrez nos offres Prépasciences`,
     getBody: (name) => {
       const salutation = name ? `Bonjour ${name},` : "Bonjour,";
-      return `${salutation}
+      return `Activez votre accès CPGE & découvrez nos offres Prépasciences
 
-Merci de vous être inscrit(e) hier sur notre plateforme de Mathématiques CPGE (${PROF_INFO.platformUrl}) !
+${salutation}
+
+Merci de vous être inscrit(e) sur notre plateforme de Mathématiques CPGE (${PROF_INFO.platformUrl}) !
 
 Avez-vous eu l'occasion d'explorer nos ressources ? Si vous souhaitez activer votre accès complet ou demander une période d'essai, n'hésitez pas à me contacter directement sur WhatsApp.
 

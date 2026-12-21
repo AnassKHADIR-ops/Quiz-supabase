@@ -426,19 +426,34 @@ export function getWhatsAppConfig() {
   const token = cleanEnv(process.env.WHATSAPP_CLOUD_TOKEN);
   const phoneNumberId = cleanEnv(process.env.WHATSAPP_PHONE_NUMBER_ID);
   const graphVersion = cleanEnv(process.env.WHATSAPP_GRAPH_VERSION) || "v21.0";
+  const templateLang = cleanEnv(process.env.WHATSAPP_TEMPLATE_LANG) || "fr";
   return {
     token,
     phoneNumberId,
     graphVersion,
+    templateLang,
+    templateJ1: cleanEnv(process.env.WHATSAPP_TEMPLATE_J1),
+    templateApproved: cleanEnv(process.env.WHATSAPP_TEMPLATE_APPROVED),
+    templateTrial: cleanEnv(process.env.WHATSAPP_TEMPLATE_TRIAL),
     configured: Boolean(token && phoneNumberId),
   };
 }
 
-export async function sendWhatsAppCloudText({ toPhone, text }) {
+export async function sendWhatsAppCloudMessage({
+  toPhone,
+  text,
+  templateName = "",
+  templateParams = [],
+}) {
   const cfg = getWhatsAppConfig();
   const digits = formatWhatsAppDigits(toPhone);
   if (!digits) {
-    return { ok: false, sent: false, configured: cfg.configured, error: "Numéro WhatsApp de l'étudiant non renseigné." };
+    return {
+      ok: false,
+      sent: false,
+      configured: cfg.configured,
+      error: "Numéro WhatsApp de l'étudiant non renseigné.",
+    };
   }
   const waUrl = `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
   if (!cfg.configured) {
@@ -447,9 +462,41 @@ export async function sendWhatsAppCloudText({ toPhone, text }) {
       sent: false,
       configured: false,
       waUrl,
-      error: "WHATSAPP_CLOUD_TOKEN / WHATSAPP_PHONE_NUMBER_ID non configurés (envoi manuel 1-clic disponible).",
+      error:
+        "WHATSAPP_CLOUD_TOKEN / WHATSAPP_PHONE_NUMBER_ID non configurés (envoi manuel 1-clic disponible).",
     };
   }
+
+  const useTemplate = Boolean(templateName);
+  const payload = useTemplate
+    ? {
+        messaging_product: "whatsapp",
+        to: digits,
+        type: "template",
+        template: {
+          name: templateName,
+          language: { code: cfg.templateLang },
+          ...(templateParams.length > 0
+            ? {
+                components: [
+                  {
+                    type: "body",
+                    parameters: templateParams.map((val) => ({
+                      type: "text",
+                      text: String(val || "").slice(0, 1024),
+                    })),
+                  },
+                ],
+              }
+            : {}),
+        },
+      }
+    : {
+        messaging_product: "whatsapp",
+        to: digits,
+        type: "text",
+        text: { preview_url: true, body: String(text || "").slice(0, 4000) },
+      };
 
   try {
     const res = await fetchWithTimeout(
@@ -460,12 +507,7 @@ export async function sendWhatsAppCloudText({ toPhone, text }) {
           Authorization: `Bearer ${cfg.token}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          messaging_product: "whatsapp",
-          to: digits,
-          type: "text",
-          text: { preview_url: true, body: String(text || "").slice(0, 4000) },
-        }),
+        body: JSON.stringify(payload),
       },
       8500
     );
@@ -484,6 +526,7 @@ export async function sendWhatsAppCloudText({ toPhone, text }) {
       sent: true,
       configured: true,
       waUrl,
+      mode: useTemplate ? "template" : "text",
       messageId: data?.messages?.[0]?.id || null,
     };
   } catch (err) {
@@ -495,6 +538,10 @@ export async function sendWhatsAppCloudText({ toPhone, text }) {
       error: err.message || "Erreur réseau WhatsApp Cloud.",
     };
   }
+}
+
+export async function sendWhatsAppCloudText({ toPhone, text }) {
+  return sendWhatsAppCloudMessage({ toPhone, text });
 }
 
 export function buildSupabaseServiceHeaders(serviceRoleKey, extra = {}) {

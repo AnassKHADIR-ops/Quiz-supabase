@@ -10,20 +10,26 @@ import {
   fetchWithTimeout,
   getEmailConfig,
   getSupabaseServerConfig,
+  getWhatsAppConfig,
   logNotification,
   sendEmailViaResend,
   sendJson,
+  sendWhatsAppCloudMessage,
 } from "../_lib/notificationProviders.js";
+
+const J1_TITLE = "Activez votre accès CPGE & découvrez nos offres Prépasciences";
 
 function buildJ1EmailContent(student) {
   const name = String(student?.full_name || "").trim();
   const salutation = name ? `Bonjour ${name},` : "Bonjour,";
-  const subject = "📌 Rappel J+1 — Activez votre accès CPGE & nos offres Prépasciences";
+  const subject = J1_TITLE;
 
   const text = [
+    J1_TITLE,
+    "",
     salutation,
     "",
-    `Merci de vous être inscrit(e) hier sur notre plateforme d'excellence en Mathématiques CPGE (${PRICING_OFFERS.platformUrl}) !`,
+    `Merci de vous être inscrit(e) sur notre plateforme d'excellence en Mathématiques CPGE (${PRICING_OFFERS.platformUrl}) !`,
     "",
     "Pour vous accompagner efficacement vers la réussite de vos concours (CNC Maroc, Mines-Ponts, Centrale-Supélec, CCINP, X-ENS), voici nos formules officielles Prépasciences :",
     "",
@@ -37,12 +43,31 @@ function buildJ1EmailContent(student) {
     `Email : ${PRICING_OFFERS.profEmail}`,
   ].join("\n");
 
+  const whatsappText = [
+    `*${J1_TITLE}*`,
+    "",
+    salutation,
+    "",
+    `Merci de vous être inscrit(e) sur notre plateforme CPGE Maths (${PRICING_OFFERS.platformUrl}) !`,
+    "",
+    "Voici nos formules officielles Prépasciences :",
+    `• *Live Maths + Suivi* (Pr. Khadir) : *300 DH / mois*`,
+    `• *Ressources Maths* (sans Live) : *400 DH / an*`,
+    `• *Ressources Physique-Chimie* (sans Live, Pr. Eddams) : *400 DH / an*`,
+    `• *Pack Double Maths + PC* (sans Live) : *600 DH / an* (économisez 200 DH)`,
+    "",
+    `Détails : ${PRICING_OFFERS.tarifsUrl}`,
+    `Pour activer votre accès ou demander un essai, répondez simplement à ce message !`,
+    "",
+    `Pr. Anass Khadir`,
+  ].join("\n");
+
   const html = buildBrandedEmailHtml({
-    title: "Bienvenue sur la plateforme CPGE Maths !",
+    title: J1_TITLE,
     preheader: "Découvrez nos offres Prépasciences (Live 300 DH/mois, Ressources 400–600 DH/an).",
     bodyParagraphs: [
       escapeHtml(salutation),
-      `Merci de vous être inscrit(e) hier sur notre plateforme de Mathématiques CPGE (<strong>quiz.anasskhadir.com</strong>) !`,
+      `Merci de vous être inscrit(e) sur notre plateforme de Mathématiques CPGE (<strong>quiz.anasskhadir.com</strong>) !`,
       "Avez-vous eu l'occasion d'explorer nos ressources ? Pour activer votre accès complet ou demander une période d'essai, vous pouvez choisir la formule adaptée à vos objectifs ci-dessous.",
     ],
     highlightBox: {
@@ -53,7 +78,7 @@ function buildJ1EmailContent(student) {
     ctaUrl: PRICING_OFFERS.tarifsUrl,
   });
 
-  return { subject, text, html };
+  return { subject, text, html, whatsappText };
 }
 
 // Filtrage de sécurité anti-bounce : exclure les adresses de test, les comptes rejetés/révoqués,
@@ -251,7 +276,9 @@ export default async function handler(req, res) {
 
     let sent = 0;
     let failed = 0;
+    let whatsappSent = 0;
     const errors = [];
+    const waCfg = getWhatsAppConfig();
 
     for (const student of pending) {
       if (!student?.email || !String(student.email).includes("@")) continue;
@@ -262,6 +289,27 @@ export default async function handler(req, res) {
         text: content.text,
         html: content.html,
       });
+
+      // Envoi simultané du même message sur WhatsApp (si WhatsApp Cloud API est configuré et téléphone présent)
+      if (waCfg.configured && student.phone) {
+        const waRes = await sendWhatsAppCloudMessage({
+          toPhone: student.phone,
+          text: content.whatsappText,
+          templateName: waCfg.templateJ1,
+          templateParams: waCfg.templateJ1 ? [student.full_name || "Étudiant"] : [],
+        });
+        if (waRes.sent) whatsappSent += 1;
+        await logNotification({
+          userId: student.id,
+          recipientPhone: student.phone,
+          channel: "whatsapp",
+          eventType: "followup_j1",
+          status: waRes.sent ? "sent" : "failed",
+          errorMessage: waRes.error || null,
+          metadata: { source: isCronAuthorized ? "cron" : "manual", mode: waRes.mode || "text" },
+          authToken: useServiceRole ? null : bearerToken,
+        });
+      }
 
       if (sendRes.sent) {
         sent += 1;
@@ -299,6 +347,7 @@ export default async function handler(req, res) {
       ok: true,
       processed: pending.length,
       sent,
+      whatsappSent,
       failed,
       errors: errors.slice(0, 10),
     });
