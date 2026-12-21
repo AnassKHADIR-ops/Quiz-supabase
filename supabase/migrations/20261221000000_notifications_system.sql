@@ -107,11 +107,16 @@ BEGIN
         SELECT id, full_name, email, phone, status, created_at, followup_j1_sent_at
         FROM public.profiles
         WHERE role = 'student'
+          AND status IN ('pending', 'approved')
           AND email IS NOT NULL
           AND trim(email) <> ''
+          AND lower(email) NOT LIKE '%@example.%'
+          AND lower(email) NOT LIKE '%@test.com'
+          AND lower(email) NOT LIKE 'td-verify%'
           AND followup_j1_sent_at IS NULL
           AND created_at <= now() - interval '24 hours'
-        ORDER BY created_at ASC
+          AND created_at >= now() - interval '7 days'
+        ORDER BY created_at DESC
         LIMIT v_lim
       ) p
     ),

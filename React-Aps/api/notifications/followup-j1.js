@@ -56,15 +56,40 @@ function buildJ1EmailContent(student) {
   return { subject, text, html };
 }
 
+// Filtrage de sécurité anti-bounce : exclure les adresses de test, les comptes rejetés/révoqués,
+// et ne cibler que les inscriptions récentes (entre 24h et 7 jours) pour la relance J+1.
+const TEST_EMAIL_PATTERN = /@(example\.(com|org|net)|test\.com|invalid|localhost)$/i;
+const J1_MIN_AGE_MS = 24 * 60 * 60 * 1000;
+const J1_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+function isEligibleJ1Student(student) {
+  if (!student || !student.email) return false;
+  const email = String(student.email).trim().toLowerCase();
+  if (!email.includes("@") || TEST_EMAIL_PATTERN.test(email)) return false;
+  if (email.startsWith("td-verify")) return false;
+  const status = String(student.status || "").trim().toLowerCase();
+  if (status === "rejected" || status === "revoked") return false;
+  if (student.created_at) {
+    const createdMs = new Date(student.created_at).getTime();
+    if (!Number.isFinite(createdMs)) return false;
+    const ageMs = Date.now() - createdMs;
+    if (ageMs < J1_MIN_AGE_MS || ageMs > J1_MAX_AGE_MS) return false;
+  }
+  return true;
+}
+
 async function fetchPendingStudentsWithServiceRole(sb, limit = 50) {
-  const cutoffIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const cutoffMaxIso = new Date(Date.now() - J1_MIN_AGE_MS).toISOString();
+  const cutoffMinIso = new Date(Date.now() - J1_MAX_AGE_MS).toISOString();
   const url =
     `${sb.url}/rest/v1/profiles` +
     `?role=eq.student` +
+    `&status=in.(pending,approved)` +
     `&followup_j1_sent_at=is.null` +
-    `&created_at=lte.${encodeURIComponent(cutoffIso)}` +
+    `&created_at=lte.${encodeURIComponent(cutoffMaxIso)}` +
+    `&created_at=gte.${encodeURIComponent(cutoffMinIso)}` +
     `&select=id,full_name,email,phone,status,created_at` +
-    `&order=created_at.asc` +
+    `&order=created_at.desc` +
     `&limit=${limit}`;
 
   const res = await fetchWithTimeout(
@@ -88,7 +113,7 @@ async function fetchPendingStudentsWithServiceRole(sb, limit = 50) {
   }
 
   const rows = await res.json().catch(() => []);
-  return Array.isArray(rows) ? rows : [];
+  return (Array.isArray(rows) ? rows : []).filter(isEligibleJ1Student);
 }
 
 async function markSentWithServiceRole(sb, userId) {
@@ -135,7 +160,7 @@ async function fetchPendingStudentsWithStaffJwt(sb, token, limit = 50) {
   }
 
   const rows = await res.json().catch(() => []);
-  return Array.isArray(rows) ? rows : [];
+  return (Array.isArray(rows) ? rows : []).filter(isEligibleJ1Student);
 }
 
 async function markSentWithStaffJwt(sb, token, userId) {

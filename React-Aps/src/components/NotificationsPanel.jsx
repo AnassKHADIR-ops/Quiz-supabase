@@ -267,7 +267,7 @@ export default function NotificationsPanel({ onToast }) {
               <Clock size={18} /> Relances Email J+1 (24h après inscription)
             </h3>
             <p style={{ margin: "4px 0 0", fontSize: "0.82rem", color: "var(--text-muted)" }}>
-              Cron quotidien automatique à 09h00 UTC (10h00 Maroc) dès que <code>RESEND_API_KEY</code> + <code>SUPABASE_SERVICE_ROLE_KEY</code> + <code>CRON_SECRET</code> sont définis sur Vercel.
+              Cible uniquement les étudiants inscrits entre 24h et 7 jours (statuts <code>pending</code> / <code>approved</code>, hors comptes de test/rejetés). Cron quotidien auto à 09h00 UTC (10h00 Maroc).
             </p>
           </div>
           <button
