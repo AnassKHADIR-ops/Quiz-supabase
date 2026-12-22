@@ -205,7 +205,8 @@ export default async function handler(req, res) {
       `Email : <code>${escapeHtml(studentEmail)}</code> (${emailRes.sent ? "email envoyé auto ✓" : "email non envoyé"})\n` +
       `Tél : <code>${escapeHtml(studentPhone)}</code>\n` +
       (event === "trial" ? `Fin essai : ${escapeHtml(expiryLabel)}\n` : "") +
-      `\nAppuyez sur le bouton ci-dessous pour envoyer le message pré-rempli depuis votre WhatsApp Business :`;
+      `\nAppuyez sur le bouton ci-dessous pour ouvrir WhatsApp Business (puis Envoyer).\n` +
+      `\n<i>Secours 1-tap copier :</i>\n<pre>${escapeHtml(whatsappText)}</pre>`;
 
     const tgResults = await Promise.allSettled(
       tgCfg.chatIds.map((chatId) =>

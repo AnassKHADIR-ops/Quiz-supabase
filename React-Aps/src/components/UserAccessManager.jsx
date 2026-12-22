@@ -48,7 +48,9 @@ function formatWhatsAppPhone(phone) {
 function buildStudentWhatsAppUrl(phone, text) {
   const digits = formatWhatsAppPhone(phone);
   const encoded = encodeURIComponent(text);
-  return digits ? `https://wa.me/${digits}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
+  return digits
+    ? `https://api.whatsapp.com/send?phone=${digits}&text=${encoded}`
+    : `https://api.whatsapp.com/send?text=${encoded}`;
 }
 
 function getCachedUsers() {

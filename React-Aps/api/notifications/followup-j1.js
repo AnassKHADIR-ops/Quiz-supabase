@@ -53,14 +53,14 @@ function buildJ1EmailContent(student) {
     "",
     `Merci de vous être inscrit(e) sur notre plateforme CPGE Maths (${PRICING_OFFERS.platformUrl}) !`,
     "",
-    "Voici nos formules officielles Prépasciences :",
-    `• *Live Maths + Suivi* (Pr. Khadir) : *300 DH / mois*`,
-    `• *Ressources Maths* (sans Live) : *400 DH / an*`,
-    `• *Ressources Physique-Chimie* (sans Live, Pr. Eddams) : *400 DH / an*`,
-    `• *Pack Double Maths + PC* (sans Live) : *600 DH / an* (économisez 200 DH)`,
+    "Nos formules officielles Prépasciences :",
+    `- Live Maths + Suivi (Pr. Khadir) : 300 DH / mois`,
+    `- Ressources Maths (sans Live) : 400 DH / an`,
+    `- Ressources Physique-Chimie (sans Live) : 400 DH / an`,
+    `- Pack Double Maths + PC (sans Live) : 600 DH / an`,
     "",
     `Détails : ${PRICING_OFFERS.tarifsUrl}`,
-    `Pour activer votre accès ou demander un essai, répondez simplement à ce message !`,
+    `Répondez à ce message pour activer votre accès ou demander un essai !`,
     "",
     `Pr. Anass Khadir`,
   ].join("\n");
@@ -379,11 +379,27 @@ export default async function handler(req, res) {
           (item, idx) =>
             `${c * 10 + idx + 1}. <b>${escapeHtml(item.name)}</b> · <code>${escapeHtml(item.phone)}</code> (${item.emailSent ? "email ✓" : "email ✗"})`
         );
+        const sampleTemplateText =
+          `${J1_TITLE}\n\n` +
+          `Bonjour,\n\n` +
+          `Merci de vous être inscrit(e) sur quiz.anasskhadir.com !\n\n` +
+          `Nos formules officielles Prépasciences :\n` +
+          `- Live Maths + Suivi (Pr. Khadir) : 300 DH / mois\n` +
+          `- Ressources Maths (sans Live) : 400 DH / an\n` +
+          `- Ressources Physique-Chimie (sans Live) : 400 DH / an\n` +
+          `- Pack Double Maths + PC (sans Live) : 600 DH / an\n\n` +
+          `Détails : ${PRICING_OFFERS.tarifsUrl}\n` +
+          `Répondez à ce message pour activer votre accès ou demander un essai !\n\n` +
+          `Pr. Anass Khadir`;
+
         const header =
           `<b>Relance J+1 — Boutons WhatsApp 1-clic${chunks.length > 1 ? ` (${c + 1}/${chunks.length})` : ""}</b>\n` +
           `Emails auto envoyés : <b>${sent}</b> / ${pending.length}\n\n` +
           lines.join("\n") +
-          `\n\nAppuyez sur un bouton ci-dessous pour ouvrir WhatsApp Business avec le message prêt :`;
+          `\n\nAppuyez sur un bouton ci-dessous pour ouvrir WhatsApp Business avec le message prêt (puis appuyez sur Envoyer).\n` +
+          (c === 0
+            ? `\n<i>Secours 1-tap copier (si WhatsApp vide le champ texte) :</i>\n<pre>${escapeHtml(sampleTemplateText)}</pre>`
+            : "");
 
         const inlineKeyboard = chunk.map((item) => {
           const shortName = item.name.split(/\s+/)[0] || item.name;

@@ -222,8 +222,9 @@ export async function verifyTelegramConnection(cfg = getTelegramConfig()) {
 export function buildWhatsAppUrl(phone, text = "") {
   const digits = formatWhatsAppDigits(phone);
   if (!digits) return "";
-  const encoded = text ? `?text=${encodeURIComponent(String(text).slice(0, 900))}` : "";
-  return `https://wa.me/${digits}${encoded}`;
+  // api.whatsapp.com/send évite la redirection 302 de wa.me qui peut perdre ?text= sur Telegram / WhatsApp Business
+  const encoded = text ? `&text=${encodeURIComponent(String(text).slice(0, 900))}` : "";
+  return `https://api.whatsapp.com/send?phone=${digits}${encoded}`;
 }
 
 export async function sendTelegramText(token, chatId, htmlText, { parseMode = "HTML", replyMarkup = null } = {}) {
