@@ -154,6 +154,24 @@ export async function runJ1FollowupCampaign() {
 }
 
 /**
+ * Envoie sur Telegram 1 bouton WhatsApp individuel par étudiant ayant déjà reçu l'email J+1 (dernières 48h),
+ * sans ré-envoyer aucun email.
+ */
+export async function sendRecentJ1WhatsAppButtonsToTelegram() {
+  const token = await getAccessToken();
+  if (!token) throw new Error("Session expirée.");
+  const res = await fetch("/api/notifications/followup-j1?mode=whatsapp-digest", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.ok) {
+    throw new Error(data?.error || "Impossible d'envoyer les boutons WhatsApp sur Telegram.");
+  }
+  return data;
+}
+
+/**
  * Récupère les derniers journaux de notifications (table public.notification_logs).
  */
 export async function fetchRecentNotificationLogs(limit = 30) {

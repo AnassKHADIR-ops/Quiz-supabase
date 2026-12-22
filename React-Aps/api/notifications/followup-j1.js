@@ -207,6 +207,92 @@ async function markSentWithStaffJwt(sb, token, userId) {
   );
 }
 
+async function fetchRecentlyNotifiedJ1(sb, token, useServiceRole, hours = 48, limit = 50) {
+  const sinceIso = new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
+  if (useServiceRole) {
+    const url =
+      `${sb.url}/rest/v1/profiles` +
+      `?role=eq.student` +
+      `&followup_j1_sent_at=gte.${encodeURIComponent(sinceIso)}` +
+      `&select=id,full_name,email,phone,status,created_at,followup_j1_sent_at` +
+      `&order=followup_j1_sent_at.desc` +
+      `&limit=${limit}`;
+    const res = await fetchWithTimeout(
+      url,
+      { headers: buildSupabaseServiceHeaders(sb.serviceRoleKey, { Accept: "application/json" }) },
+      8000
+    );
+    if (!res.ok) return [];
+    const rows = await res.json().catch(() => []);
+    return Array.isArray(rows) ? rows : [];
+  }
+  const url =
+    `${sb.url}/rest/v1/profiles` +
+    `?role=eq.student` +
+    `&followup_j1_sent_at=gte.${encodeURIComponent(sinceIso)}` +
+    `&select=id,full_name,email,phone,status,created_at,followup_j1_sent_at` +
+    `&order=followup_j1_sent_at.desc` +
+    `&limit=${limit}`;
+  const res = await fetchWithTimeout(
+    url,
+    {
+      headers: {
+        apikey: sb.anonKey,
+        Authorization: `Bearer ${token}`,
+        Accept: "application/json",
+      },
+    },
+    8000
+  );
+  if (!res.ok) return [];
+  const rows = await res.json().catch(() => []);
+  return Array.isArray(rows) ? rows : [];
+}
+
+async function sendIndividualTelegramWhatsAppAlerts(tgCfg, items, labelPrefix = "Relance J+1") {
+  let sent = 0;
+  let failed = 0;
+  const errors = [];
+  const total = items.length;
+
+  for (let i = 0; i < total; i++) {
+    const item = items[i];
+    const shortName = String(item.name || item.email || "Étudiant").split(/\s+/)[0] || "Étudiant";
+    const textHtml =
+      `<b>${escapeHtml(labelPrefix)} (${i + 1}/${total}) · WhatsApp 1-clic</b>\n` +
+      `Élève : <b>${escapeHtml(item.name)}</b>\n` +
+      `Email : <code>${escapeHtml(item.email)}</code>${item.emailSent === true ? " (email ✓)" : item.emailSent === false ? " (email ✗)" : ""}\n` +
+      `Tél : <code>${escapeHtml(item.phone)}</code>\n` +
+      `\nAppuyez sur le bouton ci-dessous pour ouvrir WhatsApp Business et envoyer :`;
+
+    const replyMarkup = {
+      inline_keyboard: [
+        [{ text: `📱 Envoyer WhatsApp à ${shortName}`.slice(0, 56), url: item.waUrl }],
+      ],
+    };
+
+    const results = await Promise.allSettled(
+      tgCfg.chatIds.map((chatId) => sendTelegramText(tgCfg.token, chatId, textHtml, { replyMarkup }))
+    );
+    const okCount = results.filter((r) => r.status === "fulfilled").length;
+    if (okCount > 0) {
+      sent += 1;
+    } else {
+      failed += 1;
+      const errMsg = results.find((r) => r.status === "rejected")?.reason?.message || "Erreur Telegram";
+      errors.push({ email: item.email, error: errMsg });
+      console.warn("[followup-j1] Telegram item failed:", item.email, errMsg);
+    }
+
+    // Petit espacement pour garantir l'ordre et éviter tout rate-limit Telegram
+    if (i < total - 1) {
+      await new Promise((r) => setTimeout(r, 150));
+    }
+  }
+
+  return { sent, failed, errors };
+}
+
 export default async function handler(req, res) {
   const sb = getSupabaseServerConfig();
   const emailCfg = getEmailConfig();
@@ -245,6 +331,51 @@ export default async function handler(req, res) {
         hasCronSecret: Boolean(cronSecret),
         count: pending.length,
         students: pending,
+      });
+    } catch (err) {
+      return sendJson(res, 500, { ok: false, error: err.message });
+    }
+  }
+
+  // POST ?mode=whatsapp-digest : renvoie sur Telegram 1 bouton WhatsApp individuel par étudiant
+  // ayant reçu l'email J+1 dans les dernières 48h (sans ré-envoyer aucun email).
+  if (req.method === "POST" && mode === "whatsapp-digest") {
+    if (!isStaff) {
+      return sendJson(res, 403, { ok: false, error: "Accès réservé au professeur." });
+    }
+    const tgCfg = getTelegramConfig();
+    if (!tgCfg.configured) {
+      return sendJson(res, 503, { ok: false, error: "Telegram non configuré." });
+    }
+    try {
+      const useServiceRole = sb.hasServiceRole;
+      const recent = await fetchRecentlyNotifiedJ1(sb, bearerToken, useServiceRole, 48, 50);
+      const items = recent
+        .filter((s) => Boolean(String(s?.phone || "").trim()))
+        .map((s) => {
+          const content = buildJ1EmailContent(s);
+          return {
+            name: String(s.full_name || s.email).trim(),
+            email: s.email,
+            phone: s.phone,
+            emailSent: true,
+            waUrl: buildWhatsAppUrl(s.phone, content.whatsappText),
+          };
+        })
+        .filter((it) => Boolean(it.waUrl));
+
+      if (items.length === 0) {
+        return sendJson(res, 200, { ok: true, total: 0, sent: 0, failed: 0 });
+      }
+
+      const tgRes = await sendIndividualTelegramWhatsAppAlerts(tgCfg, items, "Rappel WhatsApp J+1");
+      return sendJson(res, 200, {
+        ok: true,
+        total: items.length,
+        sent: tgRes.sent,
+        failed: tgRes.failed,
+        withoutPhone: recent.length - items.length,
+        errors: tgRes.errors.slice(0, 10),
       });
     } catch (err) {
       return sendJson(res, 500, { ok: false, error: err.message });
@@ -365,61 +496,19 @@ export default async function handler(req, res) {
       }
     }
 
-    // Envoi du récapitulatif Telegram 0 DH avec boutons WhatsApp 1-tap (par lots de 10 boutons max)
+    // Envoi de 1 message Telegram individuel PAR étudiant (évite la limite de taille de reply_markup
+    // qui avait fait échouer silencieusement le lot 1/2 de 10 boutons).
     let telegramDigestSent = 0;
+    let telegramDigestFailed = 0;
     const tgCfg = getTelegramConfig();
     if (tgCfg.configured && waShortcutItems.length > 0) {
-      const chunks = [];
-      for (let i = 0; i < waShortcutItems.length; i += 10) {
-        chunks.push(waShortcutItems.slice(i, i + 10));
-      }
-      for (let c = 0; c < chunks.length; c++) {
-        const chunk = chunks[c];
-        const lines = chunk.map(
-          (item, idx) =>
-            `${c * 10 + idx + 1}. <b>${escapeHtml(item.name)}</b> · <code>${escapeHtml(item.phone)}</code> (${item.emailSent ? "email ✓" : "email ✗"})`
-        );
-        const sampleTemplateText =
-          `${J1_TITLE}\n\n` +
-          `Bonjour,\n\n` +
-          `Merci de vous être inscrit(e) sur quiz.anasskhadir.com !\n\n` +
-          `Nos formules officielles Prépasciences :\n` +
-          `- Live Maths + Suivi (Pr. Khadir) : 300 DH / mois\n` +
-          `- Ressources Maths (sans Live) : 400 DH / an\n` +
-          `- Ressources Physique-Chimie (sans Live) : 400 DH / an\n` +
-          `- Pack Double Maths + PC (sans Live) : 600 DH / an\n\n` +
-          `Détails : ${PRICING_OFFERS.tarifsUrl}\n` +
-          `Répondez à ce message pour activer votre accès ou demander un essai !\n\n` +
-          `Pr. Anass Khadir`;
-
-        const header =
-          `<b>Relance J+1 — Boutons WhatsApp 1-clic${chunks.length > 1 ? ` (${c + 1}/${chunks.length})` : ""}</b>\n` +
-          `Emails auto envoyés : <b>${sent}</b> / ${pending.length}\n\n` +
-          lines.join("\n") +
-          `\n\nAppuyez sur un bouton ci-dessous pour ouvrir WhatsApp Business avec le message prêt (puis appuyez sur Envoyer).\n` +
-          (c === 0
-            ? `\n<i>Secours 1-tap copier (si WhatsApp vide le champ texte) :</i>\n<pre>${escapeHtml(sampleTemplateText)}</pre>`
-            : "");
-
-        const inlineKeyboard = chunk.map((item) => {
-          const shortName = item.name.split(/\s+/)[0] || item.name;
-          return [
-            {
-              text: `📱 Envoyer WhatsApp à ${shortName}`.slice(0, 56),
-              url: item.waUrl,
-            },
-          ];
-        });
-
-        await Promise.allSettled(
-          tgCfg.chatIds.map((chatId) =>
-            sendTelegramText(tgCfg.token, chatId, header, {
-              replyMarkup: { inline_keyboard: inlineKeyboard },
-            })
-          )
-        );
-        telegramDigestSent += chunk.length;
-      }
+      const tgRes = await sendIndividualTelegramWhatsAppAlerts(
+        tgCfg,
+        waShortcutItems,
+        "Relance J+1"
+      );
+      telegramDigestSent = tgRes.sent;
+      telegramDigestFailed = tgRes.failed;
     }
 
     return sendJson(res, 200, {
@@ -428,6 +517,7 @@ export default async function handler(req, res) {
       sent,
       whatsappSent,
       telegramDigestSent,
+      telegramDigestFailed,
       failed,
       errors: errors.slice(0, 10),
     });

@@ -15,6 +15,7 @@ import {
   fetchRecentNotificationLogs,
   fetchTelegramDiagnostics,
   runJ1FollowupCampaign,
+  sendRecentJ1WhatsAppButtonsToTelegram,
 } from "../services/notificationService.js";
 import { sendTelegramTestAlert } from "../services/aiTutorService.js";
 import {
@@ -53,6 +54,7 @@ export default function NotificationsPanel({ onToast }) {
   const [logsState, setLogsState] = useState({ items: [], missingTable: false });
   const [testingTg, setTestingTg] = useState(false);
   const [runningJ1, setRunningJ1] = useState(false);
+  const [sendingWaDigest, setSendingWaDigest] = useState(false);
   const [error, setError] = useState("");
 
   const loadAll = useCallback(async () => {
@@ -115,6 +117,30 @@ export default function NotificationsPanel({ onToast }) {
       setError(err.message || "Erreur lors de l'envoi des emails J+1.");
     } finally {
       setRunningJ1(false);
+    }
+  };
+
+  const handleSendRecentWaDigest = async () => {
+    setSendingWaDigest(true);
+    setError("");
+    try {
+      const res = await sendRecentJ1WhatsAppButtonsToTelegram();
+      if (res.total === 0) {
+        onToast?.("Aucun étudiant avec numéro de téléphone trouvé sur les dernières 48h.");
+      } else {
+        onToast?.(
+          `${res.sent}/${res.total} bouton(s) WhatsApp envoyés individuellement sur Telegram` +
+            (res.withoutPhone ? ` (${res.withoutPhone} sans numéro)` : "") +
+            "."
+        );
+      }
+      if (res.failed > 0 && res.errors?.length) {
+        setError(`Échecs Telegram : ${res.errors.map((e) => `${e.email} (${e.error})`).join(", ")}`);
+      }
+    } catch (err) {
+      setError(err.message || "Erreur lors de l'envoi des boutons WhatsApp sur Telegram.");
+    } finally {
+      setSendingWaDigest(false);
     }
   };
 
@@ -276,15 +302,27 @@ export default function NotificationsPanel({ onToast }) {
               Cible uniquement les étudiants inscrits entre 24h et 7 jours (statuts <code>pending</code> / <code>approved</code>, hors comptes de test/rejetés). Cron quotidien auto à 09h00 UTC (10h00 Maroc).
             </p>
           </div>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            disabled={runningJ1 || j1Data.count === 0 || !channels?.email?.configured}
-            onClick={handleSendJ1Now}
-          >
-            <Mail size={14} />{" "}
-            {runningJ1 ? "Envoi…" : `Envoyer les ${j1Data.count} email(s) J+1`}
-          </button>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={sendingWaDigest || !tgVerifiedOk}
+              onClick={handleSendRecentWaDigest}
+              title="Reçoit 1 message Telegram individuel par étudiant (dernières 48h) sans ré-envoyer d'email"
+            >
+              <Send size={14} />{" "}
+              {sendingWaDigest ? "Envoi…" : "Renvoyer boutons WhatsApp sur Telegram (48h)"}
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={runningJ1 || j1Data.count === 0 || !channels?.email?.configured}
+              onClick={handleSendJ1Now}
+            >
+              <Mail size={14} />{" "}
+              {runningJ1 ? "Envoi…" : `Envoyer les ${j1Data.count} email(s) J+1`}
+            </button>
+          </div>
         </div>
 
         {j1Data.error ? (
