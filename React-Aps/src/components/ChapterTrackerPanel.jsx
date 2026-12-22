@@ -14,9 +14,11 @@ import MathText from "./MathText.jsx";
 import {
   MASTERY_LEVELS,
   TASK_KINDS,
+  TASK_PRIORITIES,
   buildCheckableProgrammeItems,
   createEmptyChapterProgress,
   getMasteryMeta,
+  getPriorityMeta,
 } from "../services/studentProgressService.js";
 
 /**
@@ -178,6 +180,7 @@ export function ChapterTrackerPanel({
 
   const [newTaskText, setNewTaskText] = useState("");
   const [newTaskKind, setNewTaskKind] = useState("exo");
+  const [newTaskPriority, setNewTaskPriority] = useState("normale");
   const [editingTaskId, setEditingTaskId] = useState(null);
   const [editingTaskText, setEditingTaskText] = useState("");
   const [noteDraft, setNoteDraft] = useState(safe.personal_note || "");
@@ -249,6 +252,7 @@ export function ChapterTrackerPanel({
       id: `t-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       text: trimmed.slice(0, 500),
       kind: newTaskKind,
+      priority: newTaskPriority,
       done: false,
       createdAt: new Date().toISOString(),
     };
@@ -257,6 +261,7 @@ export function ChapterTrackerPanel({
       custom_tasks: [task, ...customTasks],
     });
     setNewTaskText("");
+    setNewTaskPriority("normale");
   };
 
   const handleToggleTask = (taskId) => {
@@ -319,25 +324,12 @@ export function ChapterTrackerPanel({
                 <Target size={15} />
               </span>
               <div>
-                <span className="ak-track-kicker">Espace Personnel · Suivi &amp; Maîtrise</span>
+                <span className="ak-track-kicker">Suivi &amp; Maîtrise</span>
                 <span className="ak-track-sub">
                   Évalue ton niveau, coche ta progression et note librement les exercices à travailler.
                 </span>
               </div>
             </div>
-
-            {isLoggedIn && (
-              <span className={`ak-track-sync is-${syncState || "idle"}`}>
-                <span className="ak-track-sync-dot" aria-hidden="true" />
-                {syncState === "saving"
-                  ? "Enregistrement…"
-                  : syncState === "synced"
-                  ? "Synchronisé sur ton compte"
-                  : syncState === "local"
-                  ? "Enregistré sur cet appareil"
-                  : "Espace personnel actif"}
-              </span>
-            )}
           </div>
 
           {!isLoggedIn ? (
@@ -459,7 +451,7 @@ export function ChapterTrackerPanel({
 
                 {/* Formulaire d'ajout libre */}
                 <form className="ak-track-add-form" onSubmit={handleAddTask}>
-                  <div className="ak-track-kind-row" role="group" aria-label="Catégorie de l'élément">
+                  <div className="ak-track-kind-row" role="group" aria-label="Catégorie et priorité de l'élément">
                     {TASK_KINDS.map((k) => (
                       <button
                         key={k.id}
@@ -468,6 +460,19 @@ export function ChapterTrackerPanel({
                         onClick={() => setNewTaskKind(k.id)}
                       >
                         {k.label}
+                      </button>
+                    ))}
+                    <span className="ak-track-prio-sep" aria-hidden="true" />
+                    {TASK_PRIORITIES.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className={`ak-track-prio-pill prio-${p.id} ${newTaskPriority === p.id ? "on" : ""}`}
+                        onClick={() => setNewTaskPriority(p.id)}
+                        title={`Priorité ${p.label}`}
+                      >
+                        <span className="ak-track-prio-dot" style={{ background: p.color }} aria-hidden="true" />
+                        <span>{p.label}</span>
                       </button>
                     ))}
                   </div>
@@ -520,6 +525,14 @@ export function ChapterTrackerPanel({
                           <span className={`ak-track-task-tag kind-${kindObj.id}`}>
                             {kindObj.label}
                           </span>
+                          {task.priority === "haute" && (
+                            <span
+                              className="ak-track-prio-dot"
+                              style={{ background: getPriorityMeta(task.priority).color, flexShrink: 0 }}
+                              title="Priorité haute"
+                              aria-label="Priorité haute"
+                            />
+                          )}
 
                           {isEditing ? (
                             <div className="ak-track-task-edit">

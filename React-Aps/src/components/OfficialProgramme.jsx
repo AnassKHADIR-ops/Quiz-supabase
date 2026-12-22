@@ -460,15 +460,6 @@ export function BranchProgrammeDialog({
               </button>
             )}
           </div>
-
-          <button
-            type="button"
-            className="ak-prog-toggle-all"
-            aria-expanded={expandAll}
-            onClick={() => setExpandAll((v) => !v)}
-          >
-            {expandAll ? "Tout replier" : "Tout déplier"}
-          </button>
         </div>
       </div>
 

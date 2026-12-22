@@ -22,6 +22,7 @@ import {
   getDriveImageUrls,
   getYoutubeThumbnail,
 } from "../utils/driveUtils.js";
+import VideoProgressBar, { VideoProgressDot } from "./VideoProgressBar.jsx";
 import {
   cleanUrl,
   getBookPalette,
@@ -256,6 +257,7 @@ export function SessionVideoCard({
           <div className="ak-session-play" aria-hidden="true">
             <Play size={18} style={{ marginLeft: 2, fill: "currentColor" }} />
           </div>
+          <VideoProgressBar videoUrl={primaryVideo} />
         </button>
       ) : supports.length > 0 ? (
         <button
@@ -435,7 +437,9 @@ export function SessionVideoCard({
                   </span>
                   <span className="ak-di-txt">
                     <span className="ak-di-label">{v.label}</span>
-                    <span className="ak-di-meta">Replay vidéo HD · Espace Membre</span>
+                    <span className="ak-di-meta">
+                      Replay vidéo <VideoProgressDot videoUrl={v.url} />
+                    </span>
                   </span>
                   <span className="ak-di-tag tag-lock">
                     {!isApproved && <Lock size={11} />} Voir
@@ -601,6 +605,7 @@ export function ExerciseTdLine({
             >
               <Play size={12} style={{ fill: "currentColor" }} />
               <span>Vidéo</span>
+              <VideoProgressDot videoUrl={videoUrl} />
               {!isApproved && <Lock size={11} />}
             </button>
           )}
@@ -630,7 +635,7 @@ export function ExerciseTdLine({
                   </span>
                   <span className="ak-di-txt">
                     <span className="ak-di-label">{c.label}</span>
-                    <span className="ak-di-meta">Correction détaillée · Espace Membre</span>
+                    <span className="ak-di-meta">Correction détaillée</span>
                   </span>
                   <span className={`ak-di-tag ${isApproved ? "tag-corr" : "tag-lock"}`}>
                     {isApproved ? (
@@ -836,10 +841,9 @@ export function BookCard({ livre, onOpenPdf }) {
             ...(viewOnly ? { allowDownload: false } : {}),
           })
         }
-        aria-label={viewOnly ? `Consulter en lecture seule : ${fullTitle}` : `Ouvrir : ${fullTitle}`}
+        aria-label={`Ouvrir : ${fullTitle}`}
       >
         {inner}
-        {viewOnly && <span className="ak-livre-ruban">Lecture seule</span>}
       </button>
     );
   }

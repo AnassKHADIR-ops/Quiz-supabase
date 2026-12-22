@@ -4,6 +4,7 @@ import { useConcoursSync } from "../services/concoursSyncService.js";
 import SecureVideoModal from "../components/SecureVideoModal.jsx";
 import AuthGateModal from "../components/AuthGateModal.jsx";
 import PdfPreviewModal from "../components/PdfPreviewModal.jsx";
+import { VideoProgressDot } from "../components/VideoProgressBar.jsx";
 import {
   CheckCircle,
   ChevronDown,
@@ -463,6 +464,7 @@ export default function ConcoursCpge() {
                                           >
                                             <Play size={12} style={{ fill: "currentColor" }} />
                                             <span>Vidéo Solution</span>
+                                            <VideoProgressDot videoUrl={s.video} />
                                             {!(isApproved || isAdmin) && <Lock size={11} />}
                                           </button>
                                         )}

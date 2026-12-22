@@ -1027,6 +1027,7 @@ function Courses() {
         <SecureVideoModal
           videoUrl={selectedVideoModal.video_url}
           title={selectedVideoModal.titre}
+          branchId={currentBranch?.id || ""}
           onClose={closeVideo}
         />
       )}

@@ -231,9 +231,9 @@ export const authApi = {
 
     return inFlightMePromise;
   },
-  logout: () => {
+  logout: (scope = "global") => {
     inFlightMePromise = null;
-    return supabase.auth.signOut();
+    return supabase.auth.signOut({ scope });
   },
 };
 

@@ -136,6 +136,11 @@ function Navbar() {
           >
             Concours CPGE
           </Link>
+          {user && (
+            <Link to="/mon-suivi" className={`nav-link ${isActive("/mon-suivi") ? "active" : ""}`}>
+              Mon suivi
+            </Link>
+          )}
           {isStaff && (
             <Link to="/dashboard" className={`nav-link ${isActive("/dashboard") ? "active" : ""}`}>
               Tableau de bord
@@ -264,6 +269,17 @@ function Navbar() {
           >
             Concours CPGE
           </Link>
+
+          {user && (
+            <Link
+              to="/mon-suivi"
+              onClick={() => setMobileMenuOpen(false)}
+              className={`nav-link ${isActive("/mon-suivi") ? "active" : ""}`}
+              style={{ padding: "10px 14px", borderRadius: 10, fontSize: "0.95rem" }}
+            >
+              Mon suivi
+            </Link>
+          )}
 
           {isStaff && (
             <>

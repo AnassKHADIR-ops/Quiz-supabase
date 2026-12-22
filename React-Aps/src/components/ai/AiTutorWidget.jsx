@@ -865,7 +865,7 @@ export default function AiTutorWidget({ open, onClose, onUnreadChange }) {
             <>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <span style={{ fontSize: "0.78rem", color: "var(--text-muted)", fontWeight: 600 }}>
-                  Conversations synchronisées sur ton compte
+                  Mes conversations
                 </span>
                 <button type="button" className="btn btn-primary btn-sm" onClick={handleNewThread}>
                   <Plus size={14} /> Nouvelle

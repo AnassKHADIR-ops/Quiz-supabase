@@ -7,6 +7,8 @@ import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import ErrorBoundary, { triggerSafeChunkReload } from "./components/ErrorBoundary.jsx";
 import Home from "./pages/Home.jsx";
 import AiTutorLauncher from "./components/ai/AiTutorLauncher.jsx";
+import { useAuth } from "./context/AuthContext.jsx";
+import { fetchAllVideoProgress } from "./services/videoProgressService.js";
 
 function lazyWithRetry(importer) {
   return lazy(() =>
@@ -23,6 +25,7 @@ const Login = lazyWithRetry(() => import("./components/Login.jsx"));
 const Signup = lazyWithRetry(() => import("./components/Signup.jsx"));
 const Quiz = lazyWithRetry(() => import("./components/Quiz.jsx"));
 const Dashboard = lazyWithRetry(() => import("./components/Dashboard.jsx"));
+const StudentDashboard = lazyWithRetry(() => import("./pages/StudentDashboard.jsx"));
 const StudentProfile = lazyWithRetry(() => import("./pages/StudentProfile.jsx"));
 const Management = lazyWithRetry(() => import("./pages/Management.jsx"));
 const QcmEditor = lazyWithRetry(() => import("./pages/QcmEditor.jsx"));
@@ -45,7 +48,15 @@ function PageLoader() {
 
 function App() {
   const location = useLocation();
+  const { user } = useAuth();
   useTheme(); // Initialise et persiste le thème (data-theme sur <html>)
+
+  // Warm the user's video progress cache so thumbnails/buttons show bars immediately
+  useEffect(() => {
+    if (user?.id) {
+      fetchAllVideoProgress(user.id);
+    }
+  }, [user?.id]);
 
   // Scroll to top and re-trigger animations on page change
   useEffect(() => {
@@ -101,6 +112,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <ResultDetail />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/mon-suivi"
+              element={
+                <ProtectedRoute>
+                  <StudentDashboard />
                 </ProtectedRoute>
               }
             />

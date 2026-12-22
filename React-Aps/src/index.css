@@ -1,4 +1,5 @@
 @import "./styles/academic.css";
+@import "./styles/studentDashboard.css";
 
 /* ════════════════════════════════════════
    DESIGN TOKENS — Light Mode (Bleu Royal & Blanc)
@@ -2600,11 +2601,17 @@ dialog.qcm-import-dialog::backdrop {
     border-radius: 12px !important;
   }
   .video-player-modal {
-    width: min(98vw, 960px) !important;
+    width: min(98vw, calc((94dvh - 84px) * 16 / 9), 960px) !important;
     height: auto !important;
     max-height: 95vh !important;
     max-height: 95dvh !important;
     border-radius: 14px !important;
+  }
+  .video-player-modal.is-wide {
+    width: 100vw !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    border-radius: 0 !important;
   }
   .document-preview-head {
     padding: 10px 14px !important;
@@ -3259,17 +3266,33 @@ iframe.math-video-drive-iframe {
    ════════════════════════════════════════ */
 .video-player-modal {
   position: relative;
-  width: min(96vw, 980px) !important;
-  height: auto !important;
-  max-height: 94vh !important;
-  max-height: 94dvh !important;
+  width: min(96vw, calc((94dvh - 108px) * 16 / 9), 1040px);
+  height: auto;
+  max-height: 94vh;
+  max-height: 94dvh;
   display: flex;
   flex-direction: column;
   background: var(--surface, #ffffff);
   border: 1px solid var(--border);
-  border-radius: 18px !important;
+  border-radius: 18px;
   box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.45);
   overflow: hidden;
+}
+
+.video-player-modal.is-wide {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  border-radius: 0 !important;
+  border: none !important;
+  z-index: 1200 !important;
+}
+
+.video-modal-icon-btn:hover {
+  background: var(--primary-light, rgba(29, 78, 216, 0.12)) !important;
+  color: var(--primary, #1d4ed8) !important;
 }
 
 .video-modal-backdrop {
@@ -3288,7 +3311,7 @@ iframe.math-video-drive-iframe {
 /* Top header in video modal */
 .video-player-modal .document-preview-head {
   padding: 14px 20px;
-  background: var(--bg-subtle, #f8fafc);
+  background: var(--surface-2);
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;

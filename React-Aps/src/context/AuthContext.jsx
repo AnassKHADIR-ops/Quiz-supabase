@@ -36,16 +36,16 @@ function setCachedUser(userData) {
   }
 }
 
-function getOrCreateSessionId() {
+function getOrCreateDeviceId() {
   try {
-    let sId = sessionStorage.getItem("ak_tab_session_id");
-    if (!sId) {
-      sId = "s_" + Math.random().toString(36).substring(2, 11) + "_" + Date.now();
-      sessionStorage.setItem("ak_tab_session_id", sId);
+    let dId = localStorage.getItem("ak_device_id");
+    if (!dId) {
+      dId = "d_" + Math.random().toString(36).substring(2, 11) + "_" + Date.now();
+      localStorage.setItem("ak_device_id", dId);
     }
-    return sId;
+    return dId;
   } catch {
-    return "s_anon_" + Date.now();
+    return "d_anon_" + Date.now();
   }
 }
 
@@ -131,7 +131,9 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     if (!user?.id) return;
 
-    const currentSessionId = getOrCreateSessionId();
+    // One persistent ID per browser/device (multiple tabs on the same PC share it freely;
+    // a different device — e.g. another student's PC or switching PC ↔ phone — claims the active session).
+    const currentDeviceId = getOrCreateDeviceId();
 
     const channel = supabase
       .channel(`profile-status-${user.id}`, {
@@ -176,28 +178,30 @@ export function AuthProvider({ children }) {
         }
       )
       .on("broadcast", { event: "session_claim" }, (payload) => {
-        // Enforce single active session for students (exempt teachers/admins)
+        // Enforce single active device at a time for students (exempt teachers/admins).
+        // Multiple tabs on the SAME device share `ak_device_id` and never kick each other out.
         const isUserStaff = user.role === "teacher" || user.role === "admin";
         if (isUserStaff) return;
 
-        const incomingSessionId = payload.payload?.sessionId;
-        if (incomingSessionId && incomingSessionId !== currentSessionId) {
+        const incomingDeviceId = payload.payload?.deviceId || payload.payload?.sessionId;
+        if (incomingDeviceId && incomingDeviceId !== currentDeviceId) {
           alert(
-            "⚠️ Session fermée\n\nVotre compte a été connecté sur un autre appareil ou navigateur.\n\nPour des raisons de sécurité, une seule session active simultanée est autorisée."
+            "⚠️ Session ouverte sur un autre appareil\n\nVotre compte vient d'être connecté sur un autre appareil. Vous pouvez utiliser librement votre PC ou votre téléphone, mais un seul appareil actif à la fois est autorisé."
           );
           setUser(null);
           setCachedUser(null);
           setLoading(false);
-          authApi.logout().catch(() => {});
+          // Sign out ONLY this older device so the newly opened device stays signed in!
+          authApi.logout("local").catch(() => {});
         }
       })
       .subscribe((status) => {
         if (status === "SUBSCRIBED") {
-          // Claim active session across all devices
+          // Claim active session for this device across all devices
           channel.send({
             type: "broadcast",
             event: "session_claim",
-            payload: { sessionId: currentSessionId },
+            payload: { deviceId: currentDeviceId, sessionId: currentDeviceId },
           });
         }
       });

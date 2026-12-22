@@ -5,6 +5,7 @@ import { usePasserelleBacSync } from "../hooks/usePasserelleBacSync.js";
 import SecureVideoModal from "../components/SecureVideoModal.jsx";
 import AuthGateModal from "../components/AuthGateModal.jsx";
 import PdfPreviewModal from "../components/PdfPreviewModal.jsx";
+import { VideoProgressDot } from "../components/VideoProgressBar.jsx";
 import {
   Award,
   CheckCircle,
@@ -506,6 +507,7 @@ export default function PasserelleBac() {
                                       >
                                         <Play size={12} style={{ fill: "currentColor" }} />
                                         <span>Partie {partIdx + 1}</span>
+                                        <VideoProgressDot videoUrl={vUrl} />
                                         {!isApproved && <Lock size={11} />}
                                       </button>
                                     ))
@@ -519,6 +521,7 @@ export default function PasserelleBac() {
                                     >
                                       <Play size={12} style={{ fill: "currentColor" }} />
                                       <span>Vidéo Corrigé</span>
+                                      <VideoProgressDot videoUrl={item.video} />
                                       {!isApproved && <Lock size={11} />}
                                     </button>
                                   ))}

@@ -313,10 +313,6 @@ export function PdfPreviewModal({
         <div className="ak-pdf-actions">
           {isProtected ? (
             <>
-              <span className="ak-pdf-protected-pill">
-                <ShieldCheck size={13} aria-hidden="true" />
-                <span className="ak-lbl">{isStrictViewOnly ? "Lecture seule" : "Lecture sécurisée"}</span>
-              </span>
               {needsSignupForDownload && !user && (
                 <Link
                   to={signupTarget}

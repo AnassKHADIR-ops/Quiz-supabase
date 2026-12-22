@@ -1,5 +1,12 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, useContext } from "react";
 import { extractYouTubeId, extractDriveFileId } from "../utils/driveUtils.js";
+import { getVideoKey } from "../utils/videoKey.js";
+import {
+  fetchAllVideoProgress,
+  getCachedVideoProgress,
+  saveVideoProgress,
+} from "../services/videoProgressService.js";
+import { AuthContext } from "../context/AuthContext.jsx";
 import { useVideoSecurity } from "../hooks/useVideoSecurity.js";
 import {
   Play,
@@ -76,15 +83,24 @@ function loadYouTubeIframeApi() {
 export default function MathVideoPlayer({
   videoUrl,
   title = "Séance Vidéo",
+  chapterKey = "",
+  branchId = "",
   onEnded,
   className = "",
   autoPlay = true,
   onControlsVisibilityChange,
+  fillParent = false,
 }) {
+  const authCtx = useContext(AuthContext);
+  const userId = authCtx?.user?.id || null;
   const containerRef = useRef(null);
   const ytPlayerContainerRef = useRef(null);
   const playerRef = useRef(null);
   const timeUpdateTimerRef = useRef(null);
+  const progressSaveTimerRef = useRef(null);
+  const hasRestoredPosRef = useRef(false);
+  const lastSavedPosRef = useRef(-1);
+  const latestStateRef = useRef({ currentTime: 0, duration: 0, isEnded: false });
   const controlsTimeoutRef = useRef(null);
   const clickTimeoutRef = useRef(null);
   const lastTouchTimeRef = useRef(0);
@@ -102,6 +118,7 @@ export default function MathVideoPlayer({
   const [isMuted, setIsMuted] = useState(false);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isPseudoFullscreen, setIsPseudoFullscreen] = useState(false);
   const [showControls, setShowControls] = useState(true);
   const [showSpeedMenu, setShowSpeedMenu] = useState(false);
   const [splashAction, setSplashAction] = useState(null); // 'play' | 'pause' | 'seek-forward' | 'seek-backward'
@@ -112,6 +129,81 @@ export default function MathVideoPlayer({
   const ytId = extractYouTubeId(rawUrl);
   const driveId = !ytId ? extractDriveFileId(rawUrl) : null;
   const isDirectVideo = !ytId && !driveId && rawUrl.match(/\.(mp4|webm|ogg)$/i);
+  const videoKey = getVideoKey(rawUrl);
+
+  // Keep latest playback position accessible to flush callbacks without re-binding listeners
+  useEffect(() => {
+    latestStateRef.current = { currentTime, duration, isEnded };
+  }, [currentTime, duration, isEnded]);
+
+  // Persist current playback position (silent, throttled unless forced)
+  const persistPlayback = useCallback(
+    ({ posOverride, durOverride, isCompleted = false, force = false, forceReset = false, keepalive = false } = {}) => {
+      if (!userId || !videoKey || !ytId) return;
+      let pos = posOverride ?? latestStateRef.current.currentTime;
+      let dur = durOverride ?? latestStateRef.current.duration;
+      if (playerRef.current && posOverride === undefined) {
+        try {
+          if (typeof playerRef.current.getCurrentTime === "function") {
+            const p = playerRef.current.getCurrentTime();
+            if (Number.isFinite(p) && p >= 0) pos = p;
+          }
+          if (typeof playerRef.current.getDuration === "function") {
+            const d = playerRef.current.getDuration();
+            if (Number.isFinite(d) && d > 0) dur = d;
+          }
+        } catch {
+          // ignore
+        }
+      }
+      if (!force && !forceReset && !isCompleted) {
+        if (dur <= 0 || pos < 2) return;
+        if (Math.abs(pos - lastSavedPosRef.current) < 2) return;
+      }
+      lastSavedPosRef.current = forceReset ? 0 : pos;
+      saveVideoProgress({
+        userId,
+        videoUrl: rawUrl,
+        videoKey,
+        videoTitle: title,
+        chapterKey,
+        branchId,
+        positionSeconds: pos,
+        durationSeconds: dur,
+        isCompleted,
+        forceReset,
+        keepalive,
+      });
+    },
+    [userId, videoKey, ytId, rawUrl, title, chapterKey, branchId]
+  );
+
+  // Warm the user's video progress cache when the player mounts
+  useEffect(() => {
+    if (!userId) return;
+    fetchAllVideoProgress(userId);
+  }, [userId]);
+
+  // Flush on tab hidden / pagehide / beforeunload
+  useEffect(() => {
+    if (!userId || !videoKey || !ytId) return;
+    const handleHidden = () => {
+      if (document.visibilityState === "hidden") {
+        persistPlayback({ force: true, keepalive: true });
+      }
+    };
+    const handleUnload = () => {
+      persistPlayback({ force: true, keepalive: true });
+    };
+    document.addEventListener("visibilitychange", handleHidden);
+    window.addEventListener("pagehide", handleUnload);
+    window.addEventListener("beforeunload", handleUnload);
+    return () => {
+      document.removeEventListener("visibilitychange", handleHidden);
+      window.removeEventListener("pagehide", handleUnload);
+      window.removeEventListener("beforeunload", handleUnload);
+    };
+  }, [userId, videoKey, ytId, persistPlayback]);
 
   // Trigger brief center icon splash feedback
   const triggerSplash = (type) => {
@@ -137,13 +229,19 @@ export default function MathVideoPlayer({
     }
   }, [isPlaying, onControlsVisibilityChange]);
 
-  // Fullscreen change listener
+  // Fullscreen change listener (cross-browser incl. Safari/Chrome webkit prefix)
   useEffect(() => {
     const onFsChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
+      const active = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      setIsFullscreen(active);
+      if (active) setIsPseudoFullscreen(false);
     };
     document.addEventListener("fullscreenchange", onFsChange);
-    return () => document.removeEventListener("fullscreenchange", onFsChange);
+    document.addEventListener("webkitfullscreenchange", onFsChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFsChange);
+      document.removeEventListener("webkitfullscreenchange", onFsChange);
+    };
   }, []);
 
   // Time tracker loop when playing
@@ -184,6 +282,8 @@ export default function MathVideoPlayer({
     setIsPlaying(false);
     setCurrentTime(0);
     setDuration(0);
+    hasRestoredPosRef.current = false;
+    lastSavedPosRef.current = -1;
 
     let isMounted = true;
     let createdPlayer = null;
@@ -231,6 +331,23 @@ export default function MathVideoPlayer({
               playerRef.current = event.target;
               const dur = event.target.getDuration();
               if (dur) setDuration(dur);
+
+              // Silent YouTube-style automatic resume from saved position
+              if (!hasRestoredPosRef.current && userId && videoKey) {
+                const saved = getCachedVideoProgress(userId, videoKey);
+                const savedPos = Number(saved?.position_seconds) || 0;
+                const savedDone = Boolean(saved?.is_completed);
+                if (!savedDone && savedPos > 5 && (!dur || savedPos < dur - 5)) {
+                  hasRestoredPosRef.current = true;
+                  try {
+                    event.target.seekTo(savedPos, true);
+                    setCurrentTime(savedPos);
+                    lastSavedPosRef.current = savedPos;
+                  } catch {
+                    // ignore
+                  }
+                }
+              }
 
               // Explicitly disable subtitles / captions track
               try {
@@ -281,11 +398,20 @@ export default function MathVideoPlayer({
                 setIsLoading(false);
                 setIsEnded(false);
                 startTimeTracking();
+                if (progressSaveTimerRef.current) clearInterval(progressSaveTimerRef.current);
+                progressSaveTimerRef.current = setInterval(() => {
+                  persistPlayback();
+                }, 5000);
               } else if (state === YT.PlayerState.PAUSED) {
                 setIsPlaying(false);
                 setIsBuffering(false);
                 setIsLoading(false);
                 stopTimeTracking();
+                if (progressSaveTimerRef.current) {
+                  clearInterval(progressSaveTimerRef.current);
+                  progressSaveTimerRef.current = null;
+                }
+                persistPlayback({ force: true });
               } else if (state === YT.PlayerState.BUFFERING) {
                 setIsBuffering(true);
               } else if (state === YT.PlayerState.ENDED) {
@@ -293,6 +419,11 @@ export default function MathVideoPlayer({
                 setIsBuffering(false);
                 setIsEnded(true);
                 stopTimeTracking();
+                if (progressSaveTimerRef.current) {
+                  clearInterval(progressSaveTimerRef.current);
+                  progressSaveTimerRef.current = null;
+                }
+                persistPlayback({ isCompleted: true, force: true });
                 if (onEnded) onEnded();
               }
             },
@@ -315,7 +446,12 @@ export default function MathVideoPlayer({
 
     return () => {
       isMounted = false;
+      persistPlayback({ force: true, keepalive: true });
       stopTimeTracking();
+      if (progressSaveTimerRef.current) {
+        clearInterval(progressSaveTimerRef.current);
+        progressSaveTimerRef.current = null;
+      }
       if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
       if (clickTimeoutRef.current) clearTimeout(clickTimeoutRef.current);
       if (singleTouchTimerRef.current) clearTimeout(singleTouchTimerRef.current);
@@ -328,7 +464,7 @@ export default function MathVideoPlayer({
         playerRef.current = null;
       }
     };
-  }, [ytId, autoPlay, onEnded, startTimeTracking, stopTimeTracking]);
+  }, [ytId, autoPlay, onEnded, startTimeTracking, stopTimeTracking, userId, videoKey, persistPlayback]);
 
   const pausePlayback = useCallback(() => {
     if (playerRef.current && typeof playerRef.current.pauseVideo === "function") {
@@ -379,6 +515,7 @@ export default function MathVideoPlayer({
     playerRef.current.seekTo(targetTime, true);
     setCurrentTime(targetTime);
     setIsEnded(false);
+    persistPlayback({ posOverride: targetTime, durOverride: duration, force: true });
   };
 
   const handleTouchSeek = (e) => {
@@ -391,6 +528,7 @@ export default function MathVideoPlayer({
     playerRef.current.seekTo(targetTime, true);
     setCurrentTime(targetTime);
     setIsEnded(false);
+    persistPlayback({ posOverride: targetTime, durOverride: duration, force: true });
   };
 
   const seekRelative = useCallback((delta) => {
@@ -399,11 +537,12 @@ export default function MathVideoPlayer({
     playerRef.current.seekTo(newTime, true);
     setCurrentTime(newTime);
     setIsEnded(false);
+    persistPlayback({ posOverride: newTime, durOverride: duration, force: true });
     setSeekSplash(delta > 0 ? "right" : "left");
     setTimeout(() => {
       setSeekSplash(null);
     }, 650);
-  }, [currentTime, duration]);
+  }, [currentTime, duration, persistPlayback]);
 
   const toggleMute = useCallback(() => {
     if (!playerRef.current) return;
@@ -441,38 +580,43 @@ export default function MathVideoPlayer({
 
   const toggleFullscreen = useCallback(async () => {
     if (!containerRef.current) return;
+    const activeFs = document.fullscreenElement || document.webkitFullscreenElement;
     try {
-      if (!document.fullscreenElement) {
-        if (containerRef.current.requestFullscreen) {
-          await containerRef.current.requestFullscreen();
-        } else if (containerRef.current.webkitRequestFullscreen) {
-          await containerRef.current.webkitRequestFullscreen();
-        }
-        if (window.screen?.orientation?.lock) {
-          try {
-            await window.screen.orientation.lock("landscape");
-          } catch {
-            // Orientation lock unsupported or blocked - normal behavior
-          }
-        }
-      } else {
+      if (activeFs) {
         if (document.exitFullscreen) {
           await document.exitFullscreen();
         } else if (document.webkitExitFullscreen) {
           await document.webkitExitFullscreen();
         }
+        setIsPseudoFullscreen(false);
         if (window.screen?.orientation?.unlock) {
-          try {
-            window.screen.orientation.unlock();
-          } catch {
-            // Ignore
-          }
+          try { window.screen.orientation.unlock(); } catch {}
+        }
+        return;
+      }
+      if (isPseudoFullscreen) {
+        setIsPseudoFullscreen(false);
+        return;
+      }
+      if (containerRef.current.requestFullscreen) {
+        await containerRef.current.requestFullscreen();
+      } else if (containerRef.current.webkitRequestFullscreen) {
+        await containerRef.current.webkitRequestFullscreen();
+      } else {
+        setIsPseudoFullscreen(true);
+      }
+      if (window.screen?.orientation?.lock) {
+        try {
+          await window.screen.orientation.lock("landscape");
+        } catch {
+          // Orientation lock unsupported or blocked - normal behavior
         }
       }
-    } catch (err) {
-      console.warn("Fullscreen toggle:", err);
+    } catch {
+      // Fallback if Chrome/iframe policy blocks native Fullscreen API
+      setIsPseudoFullscreen((prev) => !prev);
     }
-  }, []);
+  }, [isPseudoFullscreen]);
 
   // Keyboard Navigation & Shortcuts (Space, k, Arrows, m, f)
   useEffect(() => {
@@ -688,6 +832,8 @@ export default function MathVideoPlayer({
 
   const progressPercent = duration > 0 ? (currentTime / duration) * 100 : 0;
 
+  const isExpandedFs = isFullscreen || isPseudoFullscreen || fillParent;
+
   return (
     <div
       ref={containerRef}
@@ -696,14 +842,22 @@ export default function MathVideoPlayer({
       onClick={handleUserActivity}
       onContextMenu={(e) => e.preventDefault()}
       style={{
-        position: "relative",
-        width: "100%",
-        paddingTop: isFullscreen ? "0" : "56.25%", // 16:9 Aspect Ratio
-        height: isFullscreen ? "100vh" : "auto",
+        position: isPseudoFullscreen ? "fixed" : "relative",
+        inset: isPseudoFullscreen ? 0 : undefined,
+        zIndex: isPseudoFullscreen ? 9999 : undefined,
+        width: isPseudoFullscreen ? "100vw" : "100%",
+        paddingTop: isExpandedFs ? "0" : "56.25%", // 16:9 Aspect Ratio
+        height: isPseudoFullscreen
+          ? "100dvh"
+          : isFullscreen
+          ? "100vh"
+          : fillParent
+          ? "100%"
+          : "auto",
         background: "#000000",
-        borderRadius: isFullscreen ? 0 : 14,
+        borderRadius: isExpandedFs ? 0 : 14,
         overflow: "hidden",
-        boxShadow: "0 20px 40px -15px rgba(0, 0, 0, 0.6)",
+        boxShadow: isExpandedFs ? "none" : "0 20px 40px -15px rgba(0, 0, 0, 0.6)",
         userSelect: "none",
         cursor: showControls ? "default" : "none",
       }}
@@ -837,11 +991,6 @@ export default function MathVideoPlayer({
               color: "var(--primary, #4361ee)",
             }}
           />
-          {isLoading && (
-            <span style={{ fontSize: "0.88rem", fontWeight: 500, color: "#cbd5e1" }}>
-              Initialisation du lecteur sécurisé...
-            </span>
-          )}
         </div>
       )}
 
@@ -963,30 +1112,11 @@ export default function MathVideoPlayer({
           transition: "opacity 0.25s ease",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 10, overflow: "hidden", maxWidth: "80%" }}>
-          <span
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-              fontSize: "0.74rem",
-              fontWeight: 700,
-              padding: "3px 9px",
-              borderRadius: 6,
-              background: "rgba(67, 97, 238, 0.22)",
-              border: "1px solid rgba(67, 97, 238, 0.4)",
-              color: "#93c5fd",
-              textTransform: "uppercase",
-              letterSpacing: "0.04em",
-              flexShrink: 0,
-            }}
-          >
-            <ShieldCheck size={13} /> AK-Math Player
-          </span>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, overflow: "hidden", maxWidth: "92%" }}>
           <span
             style={{
               color: "#f8fafc",
-              fontSize: "0.88rem",
+              fontSize: "0.9rem",
               fontWeight: 600,
               whiteSpace: "nowrap",
               overflow: "hidden",
@@ -995,22 +1125,6 @@ export default function MathVideoPlayer({
             title={title}
           >
             {title || "Séance de Mathématiques"}
-          </span>
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-          <span
-            style={{
-              fontSize: "0.72rem",
-              fontWeight: 600,
-              color: "#94a3b8",
-              background: "rgba(255, 255, 255, 0.06)",
-              padding: "3px 8px",
-              borderRadius: 4,
-              border: "1px solid rgba(255, 255, 255, 0.08)",
-            }}
-          >
-            HD 1080p
           </span>
         </div>
       </div>
@@ -1060,8 +1174,10 @@ export default function MathVideoPlayer({
               if (playerRef.current) {
                 playerRef.current.seekTo(0, true);
                 playerRef.current.playVideo();
+                setCurrentTime(0);
                 setIsEnded(false);
                 setIsPlaying(true);
+                persistPlayback({ posOverride: 0, durOverride: duration, forceReset: true });
               }
             }}
             style={{
@@ -1369,7 +1485,7 @@ export default function MathVideoPlayer({
             <button
               type="button"
               onClick={toggleFullscreen}
-              aria-label={isFullscreen ? "Quitter plein écran" : "Plein écran"}
+              aria-label={isFullscreen || isPseudoFullscreen ? "Quitter plein écran" : "Plein écran"}
               style={{
                 background: "transparent",
                 border: "none",
@@ -1384,7 +1500,7 @@ export default function MathVideoPlayer({
                 flexShrink: 0,
               }}
             >
-              {isFullscreen ? <Minimize size={19} /> : <Maximize size={19} />}
+              {isFullscreen || isPseudoFullscreen ? <Minimize size={19} /> : <Maximize size={19} />}
             </button>
           </div>
         </div>

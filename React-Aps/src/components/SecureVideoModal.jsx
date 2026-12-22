@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Link } from "react-router-dom";
 import {
   X,
@@ -7,57 +7,144 @@ import {
   FileText,
   CheckCircle,
   Zap,
-  ShieldCheck,
   Clock,
-  GraduationCap,
+  Maximize,
+  Minimize,
 } from "./Icon.jsx";
 import MathVideoPlayer from "./MathVideoPlayer.jsx";
 import PdfPreviewModal from "./PdfPreviewModal.jsx";
 
-function SecureVideoModal({ chapter, videoUrl, title, onClose }) {
+function SecureVideoModal({ chapter, videoUrl, title, branchId = "", chapterKey = "", onClose }) {
+  const modalRef = useRef(null);
   const [isControlsVisible, setIsControlsVisible] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
   const [inlinePdf, setInlinePdf] = useState(null);
 
   useEffect(() => {
+    const syncFs = () => {
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      setIsFullscreen(Boolean(fsEl));
+    };
+    document.addEventListener("fullscreenchange", syncFs);
+    document.addEventListener("webkitfullscreenchange", syncFs);
+    return () => {
+      document.removeEventListener("fullscreenchange", syncFs);
+      document.removeEventListener("webkitfullscreenchange", syncFs);
+    };
+  }, []);
+
+  const toggleModalFullscreen = useCallback(async () => {
+    const el = modalRef.current;
+    if (!el) return;
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (fsEl) {
+      try {
+        if (document.exitFullscreen) await document.exitFullscreen();
+        else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+      } catch {
+        setIsExpanded(false);
+      }
+      return;
+    }
+    if (isExpanded) {
+      setIsExpanded(false);
+      return;
+    }
+    if (el.requestFullscreen) {
+      try {
+        await el.requestFullscreen();
+        // Safety fallback: if a browser/webview resolves requestFullscreen without entering fullscreen,
+        // expand the modal to fill the entire viewport (100vw × 100dvh).
+        setTimeout(() => {
+          const fsNow = document.fullscreenElement || document.webkitFullscreenElement;
+          if (!fsNow) setIsExpanded(true);
+        }, 180);
+        return;
+      } catch {
+        // Fallback to in-page maximized mode
+      }
+    } else if (el.webkitRequestFullscreen) {
+      try {
+        await el.webkitRequestFullscreen();
+        setTimeout(() => {
+          const fsNow = document.fullscreenElement || document.webkitFullscreenElement;
+          if (!fsNow) setIsExpanded(true);
+        }, 180);
+        return;
+      } catch {
+        // Fallback to in-page maximized mode
+      }
+    }
+    setIsExpanded(true);
+  }, [isExpanded]);
+
+  useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === "Escape" && !inlinePdf) onClose();
+      if (e.key === "Escape" && !inlinePdf) {
+        if (isExpanded) setIsExpanded(false);
+        else onClose();
+      }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose, inlinePdf]);
+  }, [onClose, inlinePdf, isExpanded]);
 
   const rawUrl = videoUrl || (chapter && (chapter.video_url || chapter.video || chapter.v || chapter.vid || chapter.video_id)) || "";
   const displayTitle = title || (chapter && (chapter.titre || chapter.t)) || "Séance & Replay Vidéo";
   const hasResources = Boolean(chapter?.pdf || chapter?.exo || chapter?.corr || chapter?.qcm_id);
+  const isWide = isFullscreen || isExpanded;
+  // Reserve space for modal header (~60px) + optional footer (~54px) so the video controls
+  // and fullscreen button NEVER clip on short laptop viewports (e.g. Chrome with bookmarks bar).
+  const chromeHeight = hasResources ? 132 : 76;
 
   return (
     <>
       <div className="video-modal-backdrop" onMouseDown={onClose} style={{ zIndex: 1000 }}>
         <div
-          className={`video-player-modal ${!isControlsVisible ? "controls-hidden" : ""}`}
+          ref={modalRef}
+          className={`video-player-modal ${!isControlsVisible ? "controls-hidden" : ""} ${isWide ? "is-wide" : ""}`}
           onMouseDown={(e) => e.stopPropagation()}
-          style={{
-            width: "min(96vw, 980px)",
-            height: "auto",
-            maxHeight: "94vh",
-            display: "flex",
-            flexDirection: "column",
-            borderRadius: 18,
-            overflow: "hidden",
-            background: "var(--card-bg, #ffffff)",
-            boxShadow: "0 25px 60px -15px rgba(0, 0, 0, 0.45)",
-          }}
+          style={
+            isWide
+              ? {
+                  position: isExpanded ? "fixed" : "relative",
+                  inset: isExpanded ? 0 : undefined,
+                  width: "100vw",
+                  height: "100dvh",
+                  maxHeight: "100dvh",
+                  borderRadius: 0,
+                  display: "flex",
+                  flexDirection: "column",
+                  overflow: "hidden",
+                  background: "#000000",
+                  zIndex: isExpanded ? 1100 : undefined,
+                }
+              : {
+                  // Mathematically cap width by viewport height so 16:9 player + controls ALWAYS fit!
+                  width: `min(96vw, calc((94dvh - ${chromeHeight}px) * 16 / 9), 1040px)`,
+                  height: "auto",
+                  maxHeight: "94dvh",
+                  display: "flex",
+                  flexDirection: "column",
+                  borderRadius: 18,
+                  overflow: "hidden",
+                  background: "var(--surface, #ffffff)",
+                  boxShadow: "0 25px 60px -15px rgba(0, 0, 0, 0.45)",
+                }
+          }
         >
           {/* Header */}
           <div
             className="document-preview-head"
             style={{
               padding: "14px 20px",
-              borderBottom: "1px solid var(--border)",
+              borderBottom: isWide ? "1px solid rgba(255,255,255,0.12)" : "1px solid var(--border)",
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
-              background: "var(--bg-subtle, #f8fafc)",
+              background: isWide ? "#070d1a" : "var(--surface-2)",
+              color: isWide ? "#f8fafc" : "var(--text)",
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0, flex: 1 }}>
@@ -77,8 +164,8 @@ function SecureVideoModal({ chapter, videoUrl, title, onClose }) {
                 <PlayCircle size={20} />
               </div>
               <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 2 }}>
-                  {chapter?.n || chapter?.id ? (
+                {chapter?.n || chapter?.id ? (
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 2 }}>
                     <span
                       style={{
                         fontSize: "0.72rem",
@@ -90,29 +177,14 @@ function SecureVideoModal({ chapter, videoUrl, title, onClose }) {
                     >
                       Chapitre {chapter.n || chapter.id}
                     </span>
-                  ) : null}
-                  <span
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 4,
-                      fontSize: "0.7rem",
-                      fontWeight: 600,
-                      padding: "1px 7px",
-                      borderRadius: 99,
-                      background: "rgba(16, 185, 129, 0.12)",
-                      color: "#059669",
-                    }}
-                  >
-                    <ShieldCheck size={11} /> Espace Membre
-                  </span>
-                </div>
+                  </div>
+                ) : null}
                 <h3
                   style={{
                     margin: 0,
                     fontSize: "1.02rem",
                     fontWeight: 700,
-                    color: "var(--text)",
+                    color: isWide ? "#f8fafc" : "var(--text)",
                     whiteSpace: "nowrap",
                     overflow: "hidden",
                     textOverflow: "ellipsis",
@@ -145,11 +217,13 @@ function SecureVideoModal({ chapter, videoUrl, title, onClose }) {
               )}
               <button
                 type="button"
-                className="management-modal-close"
-                onClick={onClose}
-                aria-label="Fermer"
+                className="video-modal-icon-btn"
+                onClick={toggleModalFullscreen}
+                aria-label={isWide ? "Réduire la vidéo" : "Agrandir la vidéo"}
+                title={isWide ? "Réduire (Échap)" : "Plein écran"}
                 style={{
-                  background: "var(--surface-3, rgba(0,0,0,0.05))",
+                  position: "static",
+                  background: "var(--surface-3, rgba(0,0,0,0.06))",
                   border: "none",
                   cursor: "pointer",
                   padding: 6,
@@ -157,8 +231,31 @@ function SecureVideoModal({ chapter, videoUrl, title, onClose }) {
                   display: "grid",
                   placeItems: "center",
                   color: "var(--text)",
-                  width: 32,
-                  height: 32,
+                  width: 34,
+                  height: 34,
+                  flexShrink: 0,
+                }}
+              >
+                {isWide ? <Minimize size={17} /> : <Maximize size={17} />}
+              </button>
+              <button
+                type="button"
+                className="video-modal-icon-btn"
+                onClick={onClose}
+                aria-label="Fermer"
+                style={{
+                  position: "static",
+                  background: "var(--surface-3, rgba(0,0,0,0.06))",
+                  border: "none",
+                  cursor: "pointer",
+                  padding: 6,
+                  borderRadius: 8,
+                  display: "grid",
+                  placeItems: "center",
+                  color: "var(--text)",
+                  width: 34,
+                  height: 34,
+                  flexShrink: 0,
                 }}
               >
                 <X size={18} />
@@ -167,93 +264,92 @@ function SecureVideoModal({ chapter, videoUrl, title, onClose }) {
           </div>
 
           {/* Video Player Container */}
-          <MathVideoPlayer
-            videoUrl={rawUrl}
-            title={displayTitle}
-            autoPlay={true}
-            onControlsVisibilityChange={setIsControlsVisible}
-          />
-
-          {/* Modal Footer / Quick Actions */}
-          <div className="video-modal-footer">
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              {chapter?.pdf && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setInlinePdf({
-                      url: chapter.pdf,
-                      title: `Cours PDF — ${displayTitle}`,
-                      docType: "cours",
-                    })
-                  }
-                  className="btn btn-secondary btn-sm"
-                  style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
-                >
-                  <BookOpen size={14} /> Cours PDF
-                </button>
-              )}
-              {chapter?.exo && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setInlinePdf({
-                      url: chapter.exo,
-                      title: `Exercices — ${displayTitle}`,
-                      docType: "exo",
-                    })
-                  }
-                  className="btn btn-secondary btn-sm"
-                  style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
-                >
-                  <FileText size={14} /> Exercices PDF
-                </button>
-              )}
-              {chapter?.corr && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setInlinePdf({
-                      url: chapter.corr,
-                      title: `Correction — ${displayTitle}`,
-                      docType: "corr",
-                    })
-                  }
-                  className="btn btn-primary btn-sm"
-                  style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
-                >
-                  <CheckCircle size={14} /> Correction PDF
-                </button>
-              )}
-              {!hasResources && (
-                <span style={{ fontSize: "0.82rem", color: "var(--text-muted)", display: "inline-flex", alignItems: "center", gap: 5 }}>
-                  <GraduationCap size={14} aria-hidden="true" /> Séance de cours &amp; révision mathématique
-                </span>
-              )}
-            </div>
-
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              {chapter?.qcm_id ? (
-                <Link
-                  to={`/exam/${chapter.qcm_id}`}
-                  className="btn btn-primary btn-sm"
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 6,
-                    background: "linear-gradient(135deg, #132a4f, #1d4ed8)",
-                    color: "white",
-                    border: "none",
-                  }}
-                >
-                  <Zap size={14} /> S'entraîner sur ce QCM
-                </Link>
-              ) : null}
-              <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
-                Fermer
-              </button>
-            </div>
+          <div style={{ flex: isWide ? "1 1 auto" : "0 0 auto", minHeight: 0, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: "#000000" }}>
+            <MathVideoPlayer
+              videoUrl={rawUrl}
+              title={displayTitle}
+              chapterKey={chapterKey || chapter?.id || ""}
+              branchId={branchId || chapter?.branchId || ""}
+              autoPlay={true}
+              onControlsVisibilityChange={setIsControlsVisible}
+              fillParent={isWide}
+            />
           </div>
+
+          {/* Modal Footer / Quick Resource Actions (only rendered when resources exist) */}
+          {hasResources && (
+            <div className="video-modal-footer">
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                {chapter?.pdf && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setInlinePdf({
+                        url: chapter.pdf,
+                        title: `Cours PDF — ${displayTitle}`,
+                        docType: "cours",
+                      })
+                    }
+                    className="btn btn-secondary btn-sm"
+                    style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+                  >
+                    <BookOpen size={14} /> Cours PDF
+                  </button>
+                )}
+                {chapter?.exo && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setInlinePdf({
+                        url: chapter.exo,
+                        title: `Exercices — ${displayTitle}`,
+                        docType: "exo",
+                      })
+                    }
+                    className="btn btn-secondary btn-sm"
+                    style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+                  >
+                    <FileText size={14} /> Exercices PDF
+                  </button>
+                )}
+                {chapter?.corr && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setInlinePdf({
+                        url: chapter.corr,
+                        title: `Correction — ${displayTitle}`,
+                        docType: "corr",
+                      })
+                    }
+                    className="btn btn-primary btn-sm"
+                    style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+                  >
+                    <CheckCircle size={14} /> Correction PDF
+                  </button>
+                )}
+              </div>
+
+              {chapter?.qcm_id ? (
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <Link
+                    to={`/exam/${chapter.qcm_id}`}
+                    className="btn btn-primary btn-sm"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 6,
+                      background: "linear-gradient(135deg, #132a4f, #1d4ed8)",
+                      color: "white",
+                      border: "none",
+                    }}
+                  >
+                    <Zap size={14} /> S'entraîner sur ce QCM
+                  </Link>
+                </div>
+              ) : null}
+            </div>
+          )}
         </div>
       </div>
 

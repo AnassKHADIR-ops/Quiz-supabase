@@ -71,9 +71,21 @@ export function getChapterProgressKey(branchId, chapter) {
   return `${br}::${String(chapter?.id || chapter?.n || "ch")}`;
 }
 
+export const TASK_PRIORITIES = [
+  { id: "haute", label: "Haute", color: "#dc2626", rank: 0 },
+  { id: "normale", label: "Normale", color: "#2563eb", rank: 1 },
+  { id: "basse", label: "Basse", color: "#64748b", rank: 2 },
+];
+
+export function getPriorityMeta(priority) {
+  return TASK_PRIORITIES.find((p) => p.id === priority) || TASK_PRIORITIES[1];
+}
+
 export function createEmptyChapterProgress() {
   return {
     mastery_level: 0,
+    is_completed: false,
+    completed_at: null,
     checked_items: [],
     custom_tasks: [],
     personal_note: "",
@@ -95,12 +107,16 @@ function normalizeProgressRecord(raw) {
           id: String(t.id || `task-${idx}-${Date.now()}`),
           text: String(t.text).trim().slice(0, 500),
           kind: TASK_KINDS.some((k) => k.id === t.kind) ? t.kind : "exo",
+          priority: TASK_PRIORITIES.some((p) => p.id === t.priority) ? t.priority : "normale",
           done: Boolean(t.done),
           createdAt: t.createdAt || new Date().toISOString(),
         }))
     : [];
+  const isCompleted = Boolean(raw.is_completed);
   return {
     mastery_level: safeLevel,
+    is_completed: isCompleted,
+    completed_at: isCompleted ? raw.completed_at || raw.updated_at || null : null,
     checked_items: checked,
     custom_tasks: tasks,
     personal_note: typeof raw.personal_note === "string" ? raw.personal_note.slice(0, 2000) : "",
@@ -148,6 +164,19 @@ function isMissingTableError(error) {
   );
 }
 
+function isMissingColumnError(error) {
+  if (!error) return false;
+  const msg = String(error.message || "").toLowerCase();
+  return (
+    error.code === "42703" ||
+    error.code === "PGRST204" ||
+    msg.includes("is_completed") ||
+    msg.includes("completed_at")
+  );
+}
+
+let missingCompletedCols = false;
+
 /**
  * Charge le suivi personnalisé d'un étudiant sur Supabase pour une filière donnée
  * et fusionne proprement avec son cache local (priorité au timestamp le plus récent).
@@ -159,11 +188,26 @@ export async function fetchBranchProgress(userId, branchId) {
   }
 
   try {
-    const { data, error } = await supabase
+    const selectCols = missingCompletedCols
+      ? "chapter_key, mastery_level, checked_items, custom_tasks, personal_note, updated_at"
+      : "chapter_key, mastery_level, is_completed, completed_at, checked_items, custom_tasks, personal_note, updated_at";
+
+    let { data, error } = await supabase
       .from("student_chapter_progress")
-      .select("chapter_key, mastery_level, checked_items, custom_tasks, personal_note, updated_at")
+      .select(selectCols)
       .eq("user_id", userId)
       .eq("branch_id", String(branchId).toLowerCase());
+
+    if (error && !missingCompletedCols && isMissingColumnError(error)) {
+      missingCompletedCols = true;
+      const retry = await supabase
+        .from("student_chapter_progress")
+        .select("chapter_key, mastery_level, checked_items, custom_tasks, personal_note, updated_at")
+        .eq("user_id", userId)
+        .eq("branch_id", String(branchId).toLowerCase());
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error) {
       if (isMissingTableError(error)) {
@@ -176,8 +220,13 @@ export async function fetchBranchProgress(userId, branchId) {
     if (Array.isArray(data)) {
       for (const row of data) {
         if (!row?.chapter_key) continue;
-        const cloudRec = normalizeProgressRecord(row);
         const localRec = merged[row.chapter_key];
+        const cloudRec = normalizeProgressRecord({
+          ...row,
+          ...(missingCompletedCols && localRec
+            ? { is_completed: localRec.is_completed, completed_at: localRec.completed_at }
+            : {}),
+        });
         const cloudTs = new Date(cloudRec.updated_at || 0).getTime();
         const localTs = new Date(localRec?.updated_at || 0).getTime();
         if (!localRec || cloudTs >= localTs) {
@@ -194,8 +243,8 @@ export async function fetchBranchProgress(userId, branchId) {
 }
 
 /**
- * Enregistre la progression d'un chapitre (cases cochées, exercices personnels, aiguille de maîtrise, note)
- * dans la base Supabase personnelle de l'étudiant.
+ * Enregistre la progression d'un chapitre (cases cochées, exercices personnels, aiguille de maîtrise,
+ * statut terminé, note) en fusionnant avec le cache local pour ne jamais écraser les autres champs.
  */
 export async function upsertChapterProgress({
   userId,
@@ -204,8 +253,17 @@ export async function upsertChapterProgress({
   chapterTitle = "",
   record,
 }) {
+  const currentLocal = userId && branchId ? loadLocalBranchProgress(userId, branchId) : {};
+  const existing = currentLocal[chapterKey] || createEmptyChapterProgress();
+  const nextCompleted =
+    typeof record?.is_completed === "boolean" ? record.is_completed : existing.is_completed;
   const normalized = normalizeProgressRecord({
+    ...existing,
     ...record,
+    is_completed: nextCompleted,
+    completed_at: nextCompleted
+      ? record?.completed_at || existing.completed_at || new Date().toISOString()
+      : null,
     updated_at: new Date().toISOString(),
   });
 
@@ -214,25 +272,41 @@ export async function upsertChapterProgress({
   }
 
   // Mise à jour immédiate du cache local de l'utilisateur
-  const currentLocal = loadLocalBranchProgress(userId, branchId);
   currentLocal[chapterKey] = normalized;
   saveLocalBranchProgress(userId, branchId, currentLocal);
 
+  const basePayload = {
+    user_id: userId,
+    branch_id: String(branchId).toLowerCase(),
+    chapter_key: chapterKey,
+    chapter_title: String(chapterTitle || "").slice(0, 180),
+    mastery_level: normalized.mastery_level,
+    checked_items: normalized.checked_items,
+    custom_tasks: normalized.custom_tasks,
+    personal_note: normalized.personal_note,
+    updated_at: normalized.updated_at,
+  };
+
+  const fullPayload = missingCompletedCols
+    ? basePayload
+    : {
+        ...basePayload,
+        is_completed: normalized.is_completed,
+        completed_at: normalized.completed_at,
+      };
+
   try {
-    const { error } = await supabase.from("student_chapter_progress").upsert(
-      {
-        user_id: userId,
-        branch_id: String(branchId).toLowerCase(),
-        chapter_key: chapterKey,
-        chapter_title: String(chapterTitle || "").slice(0, 180),
-        mastery_level: normalized.mastery_level,
-        checked_items: normalized.checked_items,
-        custom_tasks: normalized.custom_tasks,
-        personal_note: normalized.personal_note,
-        updated_at: normalized.updated_at,
-      },
-      { onConflict: "user_id,branch_id,chapter_key" }
-    );
+    let { error } = await supabase
+      .from("student_chapter_progress")
+      .upsert(fullPayload, { onConflict: "user_id,branch_id,chapter_key" });
+
+    if (error && !missingCompletedCols && isMissingColumnError(error)) {
+      missingCompletedCols = true;
+      const retry = await supabase
+        .from("student_chapter_progress")
+        .upsert(basePayload, { onConflict: "user_id,branch_id,chapter_key" });
+      error = retry.error;
+    }
 
     if (error) {
       if (isMissingTableError(error)) {
