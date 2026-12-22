@@ -14,7 +14,7 @@ import {
 import MathVideoPlayer from "./MathVideoPlayer.jsx";
 import PdfPreviewModal from "./PdfPreviewModal.jsx";
 
-function SecureVideoModal({ chapter, videoUrl, title, branchId = "", chapterKey = "", onClose }) {
+function SecureVideoModal({ chapter, videoUrl, title, branchId = "", chapterKey = "", initialTimeSeconds = null, onClose }) {
   const modalRef = useRef(null);
   const [isControlsVisible, setIsControlsVisible] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -270,6 +270,7 @@ function SecureVideoModal({ chapter, videoUrl, title, branchId = "", chapterKey 
               title={displayTitle}
               chapterKey={chapterKey || chapter?.id || ""}
               branchId={branchId || chapter?.branchId || ""}
+              initialTimeSeconds={initialTimeSeconds}
               autoPlay={true}
               onControlsVisibilityChange={setIsControlsVisible}
               fillParent={isWide}

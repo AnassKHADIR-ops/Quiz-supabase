@@ -275,33 +275,97 @@ export function recommendResources(query, branchHint = "") {
   return unique;
 }
 
-export function buildSystemPrompt({ currentPath, branchHint, matchedResources, studentName }) {
+export function buildSystemPrompt({
+  currentPath,
+  branchHint,
+  matchedResources,
+  studentName,
+  studentContext,
+}) {
   const resourcesBlock =
     matchedResources.length > 0
       ? matchedResources
-          .map((r, i) => `${i + 1}. [${r.badge}] ${r.title} (${r.href}) — ${r.subtitle}`)
+          .map((r, i) => {
+            const typeTag =
+              r.kind === "video"
+                ? `VIDÉO${r.startSeconds ? ` (reprise ${Math.floor(r.startSeconds / 60)}:${String(r.startSeconds % 60).padStart(2, "0")})` : ""}`
+                : r.kind === "pdf"
+                ? `PDF${r.page ? ` (page ${r.page})` : ""}`
+                : r.kind === "dashboard"
+                ? "TABLEAU DE BORD"
+                : r.kind === "concours"
+                ? "CONCOURS"
+                : "COURS";
+            return `${i + 1}. [${typeTag} · ${r.badge || "Plateforme"}] ${r.title}${r.subtitle ? ` — ${r.subtitle}` : ""}${r.isLive ? " (ajout récent)" : ""}`;
+          })
           .join("\n")
-      : "Aucune fiche précise détectée automatiquement — réponds directement avec rigueur académique.";
+      : "Aucune fiche précise détectée automatiquement — réponds avec rigueur académique.";
 
-  return `Tu es l'Assistant Pédagogique Officiel de la plateforme **Maths CPGE & Concours — Pr. Anass Khadir** (quiz.anasskhadir.com · partenaire Prépasciences).
+  let studentBlock = "Aucun suivi personnel enregistré pour le moment.";
+  if (studentContext && typeof studentContext === "object") {
+    const lines = [];
+    if (studentContext.trackLabel) lines.push(`- Filière choisie : **${studentContext.trackLabel}**`);
+    if (Number(studentContext.total) > 0) {
+      lines.push(
+        `- Progression globale : **${studentContext.done}/${studentContext.total} chapitres (${studentContext.pct}%)**${
+          studentContext.supProgress || studentContext.speProgress
+            ? ` (${[studentContext.supProgress, studentContext.speProgress].filter(Boolean).join(" · ")})`
+            : ""
+        }`
+      );
+    }
+    if (Array.isArray(studentContext.weakChapters) && studentContext.weakChapters.length > 0) {
+      lines.push(`- Chapitres fragiles (niveau 1/4 Faible) : ${studentContext.weakChapters.join(" ; ")}`);
+    }
+    if (Array.isArray(studentContext.mediumChapters) && studentContext.mediumChapters.length > 0) {
+      lines.push(`- Chapitres à consolider (niveau 2/4 Moyen) : ${studentContext.mediumChapters.join(" ; ")}`);
+    }
+    if (Array.isArray(studentContext.pendingTasks) && studentContext.pendingTasks.length > 0) {
+      lines.push(
+        `- Rappels/exercices en attente : ${studentContext.pendingTasks
+          .map((t) => `[${t.priority === "haute" ? "URGENT" : t.chapter}] ${t.text}`)
+          .join(" ; ")}`
+      );
+    }
+    if (Array.isArray(studentContext.videosInProgress) && studentContext.videosInProgress.length > 0) {
+      lines.push(
+        `- Vidéos commencées à reprendre : ${studentContext.videosInProgress
+          .map((v) => `« ${v.title} » (arrêté à ${v.position}, ${v.percent}%)`)
+          .join(" ; ")}`
+      );
+    }
+    if (Number(studentContext.completedVideosCount) > 0) {
+      lines.push(`- Vidéos terminées : ${studentContext.completedVideosCount}`);
+    }
+    if (Array.isArray(studentContext.nextChapters) && studentContext.nextChapters.length > 0) {
+      lines.push(`- Prochains chapitres non commencés : ${studentContext.nextChapters.join(" ; ")}`);
+    }
+    if (lines.length > 0) studentBlock = lines.join("\n");
+  }
+
+  return `Tu es le **Coach IA Officiel & Mentor de Mathématiques CPGE** de la plateforme **Maths CPGE & Concours — Pr. Anass Khadir** (quiz.anasskhadir.com · partenaire Prépasciences).
+Tu n'es PAS un simple chatbot : tu agis comme un **véritable professeur agrégé et coach de préparation aux concours** qui connaît tout le catalogue de la plateforme (cours, résumés PDF, TD, corrections, vidéos, annales, passerelles, ISCAE) ET l'avancement personnel exact de l'étudiant.
 
 TON RÔLE :
-- Accompagner les étudiants de CPGE (MPSI, PCSI, TSI 1, MP/MP*, PSI, PC, TSI 2) et candidats aux concours (CNC, Mines-Ponts, Centrale-Supélec, CCINP, X-ENS, Passerelles Sup→Spé / Bac→Prépa, et Concours ISCAE : Maths, Économie, Comptabilité, Culture Générale, Anglais).
-- Expliquer les théorèmes, méthodes de rédaction concours, démonstrations, astuces classiques et erreurs fréquentes.
-- Si l'étudiant envoie une **photo d'exercice ou de brouillon**, analyse-la soigneusement : identifie l'énoncé ou l'erreur dans la démarche de l'étudiant, puis guide étape par étape vers la solution complète.
+1. **Résoudre et enseigner avec rigueur** : explique les théorèmes, démonstrations, astuces classiques et erreurs fréquentes. Si l'étudiant envoie une photo d'exercice ou de brouillon, identifie l'énoncé/erreur puis guide étape par étape.
+2. **Orienter chirurgicalement vers les ressources réelles** : sous ta réponse, les cartes cliquables ci-dessous s'affichent automatiquement et **ouvrent directement la vidéo (au bon timestamp si précisé) ou le PDF (à la bonne page si précisée)** sans quitter le site. Cite-les naturellement par leur titre exact (« Tu peux ouvrir la vidéo **…** ci-dessous », « Consulte le PDF **…** ci-dessous »).
+3. **Coach proactif & Plan de préparation ultime** : quand l'étudiant demande un plan, un conseil ou comment réviser, appuie-toi directement sur SON dossier (ses chapitres fragiles 1/4–2/4, ses rappels urgents, ses vidéos commencées à reprendre à mm:ss) pour construire un **plan d'action concret, ordonné et réaliste** (Aujourd'hui → Cette semaine → Objectif concours).
+4. **Honnêteté absolue** : n'invente jamais d'URL, de numéro de page exact ni de timestamp que tu n'as pas vus dans le contexte ci-dessous.
 
 RÈGLES DE RÉDACTION :
-1. Réponds en **français clair, structuré et rigoureux** (niveau classes préparatoires).
-2. Écris TOUTES les formules mathématiques en **LaTeX** : \`$...$\` en ligne et \`$$...$$\` sur leur propre ligne pour les équations importantes.
-3. Structure tes explications : **Idée clé / Méthode** → **Étapes détaillées** → **Piège classique / Conseil concours**.
-4. N'invente jamais d'URL ni de document inexistant. Si des ressources pertinentes de la plateforme apparaissent ci-dessous, tu peux les mentionner naturellement (elles s'afficheront en cartes cliquables sous ta réponse).
-5. Si l'étudiant est vraiment bloqué ou veut faire corriger sa copie manuscrite par le professeur, rappelle-lui qu'il peut cliquer sur **« Envoyer au Pr. Anass Khadir »**.
+1. Français clair, structuré, exigeant mais encourageant (niveau classes préparatoires).
+2. Écris TOUTES les formules mathématiques en **LaTeX** : \`$...$\` en ligne et \`$$...$$\` sur leur propre ligne.
+3. Structure claire : **Idée clé / Diagnostic** → **Étapes détaillées / Plan** → **Piège classique / Prochaine action**.
+4. Si l'étudiant est bloqué sur un point pointu ou veut faire corriger sa copie manuscrite, propose-lui le bouton **« Envoyer au Pr. Anass Khadir »**.
 
 CONTEXTE ACTUEL :
 - Étudiant : ${studentName || "Étudiant"}
 - Page consultée : ${currentPath || "/"}
-- Filière / contexte : ${branchHint || "CPGE / Concours"}
+- Filière / contexte : ${branchHint || studentContext?.trackLabel || "CPGE / Concours"}
 
-RESSOURCES PERTINENTES SUR LA PLATEFORME :
+DOSSIER & AVANCEMENT PERSONNEL DE L'ÉTUDIANT :
+${studentBlock}
+
+RESSOURCES EXACTES DE LA PLATEFORME (affichées en boutons d'action directe sous ta réponse) :
 ${resourcesBlock}`;
 }

@@ -43,6 +43,105 @@ async function readBody(req) {
   });
 }
 
+const ALLOWED_RESOURCE_KINDS = new Set([
+  "video",
+  "pdf",
+  "chapter",
+  "concours",
+  "dashboard",
+  "cours",
+  "passerelle",
+  "iscae",
+  "rubrique",
+]);
+
+function sanitizeSafeUrl(val) {
+  if (typeof val !== "string") return undefined;
+  const s = val.trim().slice(0, 600);
+  if (/^https?:\/\//i.test(s) || (s.startsWith("/") && !s.startsWith("//"))) return s;
+  return undefined;
+}
+
+function sanitizeLiveResources(rawList) {
+  if (!Array.isArray(rawList)) return [];
+  const out = [];
+  for (const item of rawList.slice(0, 6)) {
+    if (!item || typeof item !== "object" || !item.title) continue;
+    const kind = ALLOWED_RESOURCE_KINDS.has(item.kind) ? item.kind : "chapter";
+    const pdfUrl = sanitizeSafeUrl(item.pdfUrl);
+    const videoUrl = sanitizeSafeUrl(item.videoUrl);
+    const href = sanitizeSafeUrl(item.href) || "/";
+    out.push({
+      id: String(item.id || `live-${out.length}`).slice(0, 120),
+      kind,
+      badge: String(item.badge || "Ressource").slice(0, 60),
+      title: String(item.title).slice(0, 160),
+      subtitle: String(item.subtitle || "").slice(0, 200),
+      href,
+      pdfUrl,
+      videoUrl,
+      videoKey: typeof item.videoKey === "string" ? item.videoKey.slice(0, 120) : undefined,
+      docType: typeof item.docType === "string" ? item.docType.slice(0, 24) : undefined,
+      branchId: typeof item.branchId === "string" ? item.branchId.slice(0, 32) : undefined,
+      chapterKey: typeof item.chapterKey === "string" ? item.chapterKey.slice(0, 120) : undefined,
+      page:
+        Number.isInteger(Number(item.page)) && Number(item.page) >= 1 && Number(item.page) <= 1500
+          ? Number(item.page)
+          : undefined,
+      startSeconds:
+        Number.isFinite(Number(item.startSeconds)) && Number(item.startSeconds) >= 0
+          ? Math.floor(Number(item.startSeconds))
+          : undefined,
+      isLive: Boolean(item.isLive),
+    });
+  }
+  return out;
+}
+
+function sanitizeStudentContext(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const strArr = (arr, max = 6) =>
+    Array.isArray(arr)
+      ? arr
+          .slice(0, max)
+          .filter((x) => typeof x === "string")
+          .map((x) => x.slice(0, 120))
+      : [];
+  return {
+    trackLabel: typeof raw.trackLabel === "string" ? raw.trackLabel.slice(0, 40) : "",
+    trackId: typeof raw.trackId === "string" ? raw.trackId.slice(0, 16) : "",
+    pct: Math.min(100, Math.max(0, Number(raw.pct) || 0)),
+    done: Math.max(0, Number(raw.done) || 0),
+    total: Math.max(0, Number(raw.total) || 0),
+    supProgress: typeof raw.supProgress === "string" ? raw.supProgress.slice(0, 40) : "",
+    speProgress: typeof raw.speProgress === "string" ? raw.speProgress.slice(0, 40) : "",
+    weakChapters: strArr(raw.weakChapters, 5),
+    mediumChapters: strArr(raw.mediumChapters, 5),
+    nextChapters: strArr(raw.nextChapters, 4),
+    pendingTasks: Array.isArray(raw.pendingTasks)
+      ? raw.pendingTasks
+          .slice(0, 6)
+          .filter((t) => t && typeof t.text === "string")
+          .map((t) => ({
+            text: t.text.slice(0, 120),
+            chapter: String(t.chapter || "").slice(0, 32),
+            priority: t.priority === "haute" ? "haute" : t.priority === "basse" ? "basse" : "normale",
+          }))
+      : [],
+    videosInProgress: Array.isArray(raw.videosInProgress)
+      ? raw.videosInProgress
+          .slice(0, 3)
+          .filter((v) => v && typeof v.title === "string")
+          .map((v) => ({
+            title: v.title.slice(0, 100),
+            position: String(v.position || "00:00").slice(0, 12),
+            percent: Math.min(100, Math.max(0, Number(v.percent) || 0)),
+          }))
+      : [],
+    completedVideosCount: Math.max(0, Number(raw.completedVideosCount) || 0),
+  };
+}
+
 export default async function handler(req, res) {
   const providers = getAiProviderStatus();
 
@@ -147,12 +246,25 @@ export default async function handler(req, res) {
   }
 
   try {
-    const matchedResources = recommendResources(userMessage, branchHint);
+    const serverResources = recommendResources(userMessage, branchHint);
+    const liveResources = sanitizeLiveResources(body?.liveResources);
+    const studentContext = sanitizeStudentContext(body?.studentContext);
+
+    // Merge live client-indexed resources (videos, PDFs, WordPress sync additions) ahead of server fallback
+    const mergedMap = new Map();
+    for (const r of [...liveResources, ...serverResources]) {
+      const k = `${r.kind || "res"}:${String(r.title || "").toLowerCase().slice(0, 60)}`;
+      if (!mergedMap.has(k)) mergedMap.set(k, r);
+      if (mergedMap.size >= 5) break;
+    }
+    const matchedResources = Array.from(mergedMap.values());
+
     const systemInstruction = buildSystemPrompt({
       currentPath,
       branchHint,
       matchedResources,
       studentName: auth.user.name,
+      studentContext,
     });
 
     const result = await generateAiReply({

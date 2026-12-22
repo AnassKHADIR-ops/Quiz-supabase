@@ -85,6 +85,7 @@ export default function MathVideoPlayer({
   title = "Séance Vidéo",
   chapterKey = "",
   branchId = "",
+  initialTimeSeconds = null,
   onEnded,
   className = "",
   autoPlay = true,
@@ -332,19 +333,31 @@ export default function MathVideoPlayer({
               const dur = event.target.getDuration();
               if (dur) setDuration(dur);
 
-              // Silent YouTube-style automatic resume from saved position
-              if (!hasRestoredPosRef.current && userId && videoKey) {
-                const saved = getCachedVideoProgress(userId, videoKey);
-                const savedPos = Number(saved?.position_seconds) || 0;
-                const savedDone = Boolean(saved?.is_completed);
-                if (!savedDone && savedPos > 5 && (!dur || savedPos < dur - 5)) {
+              // Silent automatic jump: explicit deep-link timestamp takes priority over saved resume position
+              if (!hasRestoredPosRef.current) {
+                const explicitPos = Number(initialTimeSeconds);
+                if (Number.isFinite(explicitPos) && explicitPos > 0 && (!dur || explicitPos < dur - 3)) {
                   hasRestoredPosRef.current = true;
                   try {
-                    event.target.seekTo(savedPos, true);
-                    setCurrentTime(savedPos);
-                    lastSavedPosRef.current = savedPos;
+                    event.target.seekTo(explicitPos, true);
+                    setCurrentTime(explicitPos);
+                    lastSavedPosRef.current = explicitPos;
                   } catch {
                     // ignore
+                  }
+                } else if (userId && videoKey) {
+                  const saved = getCachedVideoProgress(userId, videoKey);
+                  const savedPos = Number(saved?.position_seconds) || 0;
+                  const savedDone = Boolean(saved?.is_completed);
+                  if (!savedDone && savedPos > 5 && (!dur || savedPos < dur - 5)) {
+                    hasRestoredPosRef.current = true;
+                    try {
+                      event.target.seekTo(savedPos, true);
+                      setCurrentTime(savedPos);
+                      lastSavedPosRef.current = savedPos;
+                    } catch {
+                      // ignore
+                    }
                   }
                 }
               }
@@ -464,7 +477,7 @@ export default function MathVideoPlayer({
         playerRef.current = null;
       }
     };
-  }, [ytId, autoPlay, onEnded, startTimeTracking, stopTimeTracking, userId, videoKey, persistPlayback]);
+  }, [ytId, autoPlay, onEnded, startTimeTracking, stopTimeTracking, userId, videoKey, persistPlayback, initialTimeSeconds]);
 
   const pausePlayback = useCallback(() => {
     if (playerRef.current && typeof playerRef.current.pauseVideo === "function") {

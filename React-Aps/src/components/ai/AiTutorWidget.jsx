@@ -5,16 +5,21 @@ import {
   BookOpen,
   CheckCircle2,
   Clock,
+  Compass,
   ExternalLink,
+  FileText,
   History,
   ImagePlus,
   Loader2,
   Lock,
   MessageSquare,
   MessageSquareReply,
+  PlayCircle,
   Plus,
   Printer,
   Send,
+  Sparkles,
+  Target,
   Trash2,
   X,
 } from "lucide-react";
@@ -22,6 +27,14 @@ import "katex/dist/katex.min.css";
 import { useAuth } from "../../context/AuthContext.jsx";
 import MathMarkdown from "./MathMarkdown.jsx";
 import MathAssistantEmblem, { ProfessorAvatar } from "./MathAssistantEmblem.jsx";
+import SecureVideoModal from "../SecureVideoModal.jsx";
+import PdfPreviewModal from "../PdfPreviewModal.jsx";
+import { searchLiveCatalog } from "../../services/aiCatalogBridge.js";
+import {
+  buildStudentAiContext,
+  buildUltimatePrepPlan,
+} from "../../services/aiCoachService.js";
+import { formatVideoTime } from "../../utils/videoKey.js";
 import {
   compressImageFile,
   deleteCloudThread,
@@ -110,12 +123,21 @@ function mergeThreads(localList, cloudList) {
     .slice(0, 25);
 }
 
-export default function AiTutorWidget({ open, onClose, onUnreadChange }) {
+export default function AiTutorWidget({ open, initialTab = "chat", onClose, onUnreadChange }) {
   const { user, isApproved, isPending, isRejected, isRevoked, isStaff } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
-  const [tab, setTab] = useState("chat"); // chat | history | replies
+  const [tab, setTab] = useState(initialTab || "chat"); // chat | plan | history | replies
+  const [activeVideoModal, setActiveVideoModal] = useState(null);
+  const [activePdfModal, setActivePdfModal] = useState(null);
+  const [planTick, setPlanTick] = useState(0);
+
+  useEffect(() => {
+    if (open && initialTab) {
+      setTab(initialTab);
+    }
+  }, [open, initialTab]);
   const [threads, setThreads] = useState([]);
   const [activeThreadId, setActiveThreadId] = useState(null);
   const [input, setInput] = useState("");
@@ -329,19 +351,28 @@ export default function AiTutorWidget({ open, onClose, onUnreadChange }) {
     setSending(true);
 
     try {
+      const branchHint = inferBranchFromPath(location.pathname);
+      const liveResources = searchLiveCatalog(userMsg.text, branchHint, 5);
+      const studentContext = buildStudentAiContext(user?.id);
+
       const response = await sendAiChatMessage({
         message: userMsg.text,
         history: historyForApi,
         image: imagePayload,
         currentPath: location.pathname,
-        branchHint: inferBranchFromPath(location.pathname),
+        branchHint: branchHint || studentContext?.trackLabel || "",
+        liveResources,
+        studentContext,
       });
 
       const assistantMsg = {
         id: `a-${Date.now()}`,
         role: "assistant",
         text: response.reply,
-        resources: Array.isArray(response.resources) ? response.resources : [],
+        resources:
+          Array.isArray(response.resources) && response.resources.length > 0
+            ? response.resources
+            : liveResources,
         provider: response.provider,
         createdAt: new Date().toISOString(),
       };
@@ -371,22 +402,49 @@ export default function AiTutorWidget({ open, onClose, onUnreadChange }) {
   };
 
   const handleOpenResource = (res) => {
-    const target = res?.pdfUrl || res?.href;
+    if (!res) return;
+    // 1. Direct Video player modal (with optional exact timestamp!)
+    if (res.videoUrl) {
+      setActiveVideoModal({
+        url: res.videoUrl,
+        title: res.title || "Séance vidéo",
+        chapterKey: res.chapterKey || "",
+        branchId: res.branchId || "",
+        startSeconds: Number.isFinite(Number(res.startSeconds)) ? Number(res.startSeconds) : null,
+      });
+      return;
+    }
+    // 2. Direct PDF preview modal (with optional exact page number!)
+    if (res.pdfUrl) {
+      setActivePdfModal({
+        url: res.pdfUrl,
+        title: res.title || "Document PDF",
+        docType: res.docType || "cours",
+        initialPage: Number.isInteger(Number(res.page)) && Number(res.page) > 0 ? Number(res.page) : null,
+      });
+      return;
+    }
+    // 3. Route navigation or external fallback
+    const target = res.href;
     if (!target) return;
     const url = String(target);
-    const isPdfOrExternal =
-      Boolean(res?.pdfUrl) ||
-      url.startsWith("http://") ||
-      url.startsWith("https://") ||
-      url.toLowerCase().includes(".pdf") ||
-      url.startsWith("/pdfs/");
-    if (isPdfOrExternal) {
+    if (url.startsWith("http://") || url.startsWith("https://")) {
       window.open(url, "_blank", "noopener,noreferrer");
     } else {
       navigate(url);
       onClose?.();
     }
   };
+
+  const prepPlan = useMemo(() => {
+    if (!canUseAi || !open) return null;
+    return buildUltimatePrepPlan(user?.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canUseAi, open, user?.id, planTick]);
+
+  useEffect(() => {
+    if (tab === "plan") setPlanTick((v) => v + 1);
+  }, [tab]);
 
   const openEscalateModal = () => {
     const msgs = activeThread?.messages || [];
@@ -434,6 +492,7 @@ export default function AiTutorWidget({ open, onClose, onUnreadChange }) {
   const suggestedPrompts = getSuggestedPrompts(location.pathname);
 
   return (
+    <>
     <div
       className="ak-ai-backdrop"
       role="dialog"
@@ -502,14 +561,21 @@ export default function AiTutorWidget({ open, onClose, onUnreadChange }) {
               className={`ak-ai-tab ${tab === "chat" ? "is-active" : ""}`}
               onClick={() => setTab("chat")}
             >
-              <MessageSquare size={14} /> Chat IA
+              <MessageSquare size={14} /> Chat
+            </button>
+            <button
+              type="button"
+              className={`ak-ai-tab ${tab === "plan" ? "is-active" : ""}`}
+              onClick={() => setTab("plan")}
+            >
+              <Compass size={14} /> Plan
             </button>
             <button
               type="button"
               className={`ak-ai-tab ${tab === "history" ? "is-active" : ""}`}
               onClick={() => setTab("history")}
             >
-              <History size={14} /> Historique ({threads.length})
+              <History size={14} /> ({threads.length})
             </button>
             <button
               type="button"
@@ -697,25 +763,48 @@ export default function AiTutorWidget({ open, onClose, onUnreadChange }) {
 
                   {msg.role === "assistant" && Array.isArray(msg.resources) && msg.resources.length > 0 && (
                     <div className="ak-ai-resources">
-                      {msg.resources.map((res) => (
-                        <button
-                          key={`${msg.id}-${res.id}`}
-                          type="button"
-                          className="ak-ai-res-card"
-                          onClick={() => handleOpenResource(res)}
-                        >
-                          <div style={{ textAlign: "left", minWidth: 0 }}>
-                            <span className="ak-ai-res-badge">{res.badge || "Ressource"}</span>
-                            <div className="ak-ai-res-title">{res.title}</div>
-                            {res.subtitle && <div className="ak-ai-res-sub">{res.subtitle}</div>}
-                          </div>
-                          {res.pdfUrl || String(res.href || "").includes(".pdf") ? (
-                            <ExternalLink size={15} style={{ flexShrink: 0, color: "var(--primary)" }} />
-                          ) : (
-                            <BookOpen size={15} style={{ flexShrink: 0, color: "var(--primary)" }} />
-                          )}
-                        </button>
-                      ))}
+                      {msg.resources.map((res) => {
+                        const isVid = Boolean(res.videoUrl) || res.kind === "video";
+                        const isPdf = !isVid && (Boolean(res.pdfUrl) || res.kind === "pdf");
+                        const isDash = res.kind === "dashboard";
+                        const actionHint = isVid
+                          ? res.startSeconds
+                            ? `Ouvrir à ${formatVideoTime(res.startSeconds)}`
+                            : "Ouvrir la vidéo"
+                          : isPdf
+                          ? res.page
+                            ? `Ouvrir le PDF · p. ${res.page}`
+                            : "Ouvrir le PDF"
+                          : isDash
+                          ? "Ouvrir mon suivi"
+                          : "Ouvrir";
+                        return (
+                          <button
+                            key={`${msg.id}-${res.id}`}
+                            type="button"
+                            className={`ak-ai-res-card ${isVid ? "is-video" : isPdf ? "is-pdf" : ""}`}
+                            onClick={() => handleOpenResource(res)}
+                          >
+                            <div style={{ textAlign: "left", minWidth: 0, flex: 1 }}>
+                              <span className={`ak-ai-res-badge ${isVid ? "is-video" : isPdf ? "is-pdf" : ""}`}>
+                                {res.badge || "Ressource"}
+                              </span>
+                              <div className="ak-ai-res-title">{res.title}</div>
+                              {res.subtitle && <div className="ak-ai-res-sub">{res.subtitle}</div>}
+                              <div className="ak-ai-res-cta">{actionHint} →</div>
+                            </div>
+                            {isVid ? (
+                              <PlayCircle size={18} style={{ flexShrink: 0, color: "#ef4444" }} />
+                            ) : isPdf ? (
+                              <FileText size={16} style={{ flexShrink: 0, color: "var(--primary)" }} />
+                            ) : isDash ? (
+                              <Target size={16} style={{ flexShrink: 0, color: "#15803d" }} />
+                            ) : (
+                              <BookOpen size={15} style={{ flexShrink: 0, color: "var(--primary)" }} />
+                            )}
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -858,6 +947,130 @@ export default function AiTutorWidget({ open, onClose, onUnreadChange }) {
 
               {error && <div className="ak-ai-error">{error}</div>}
             </>
+          )}
+
+          {/* Cas 3b : Onglet PLAN (Coach & Feuille de route ultime) */}
+          {canUseAi && tab === "plan" && prepPlan && (
+            <div className="ak-ai-plan">
+              <div className="ak-ai-plan-hero">
+                <div className="ak-ai-plan-hero-top">
+                  <div>
+                    <div className="ak-ai-plan-kicker">
+                      {prepPlan.snapshot.track ? `Filière ${prepPlan.snapshot.track.fullLabel}` : "Coach Maths CPGE"}
+                    </div>
+                    <div className="ak-ai-plan-big">
+                      {prepPlan.snapshot.total > 0
+                        ? `${prepPlan.snapshot.pct}% du programme validé`
+                        : "Définis ta branche pour un plan sur mesure"}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="ak-ai-plan-dash-btn"
+                    onClick={() => {
+                      navigate("/mon-suivi");
+                      onClose?.();
+                    }}
+                  >
+                    Mon suivi →
+                  </button>
+                </div>
+
+                {prepPlan.snapshot.total > 0 && (
+                  <div className="ak-ai-plan-bars">
+                    <div className="ak-ai-plan-bar-row">
+                      <span>{prepPlan.snapshot.track?.supLabel}</span>
+                      <span>{prepPlan.snapshot.supDone}/{prepPlan.snapshot.supTotal}</span>
+                    </div>
+                    <progress
+                      className="sd-lin-prog is-sup"
+                      value={prepPlan.snapshot.supDone}
+                      max={Math.max(1, prepPlan.snapshot.supTotal)}
+                    />
+                    <div className="ak-ai-plan-bar-row" style={{ marginTop: 6 }}>
+                      <span>{prepPlan.snapshot.track?.speLabel}</span>
+                      <span>{prepPlan.snapshot.speDone}/{prepPlan.snapshot.speTotal}</span>
+                    </div>
+                    <progress
+                      className="sd-lin-prog is-spe"
+                      value={prepPlan.snapshot.speDone}
+                      max={Math.max(1, prepPlan.snapshot.speTotal)}
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="ak-ai-plan-section-title">
+                <Compass size={14} aria-hidden="true" /> Ta feuille de route recommandée
+              </div>
+
+              <div className="ak-ai-plan-steps">
+                {prepPlan.steps.map((step) => (
+                  <div key={step.id} className="ak-ai-plan-step">
+                    <div className="ak-ai-plan-phase">{step.phase}</div>
+                    <div className="ak-ai-plan-step-title">{step.title}</div>
+                    <div className="ak-ai-plan-step-detail">{step.detail}</div>
+                    <button
+                      type="button"
+                      className="ak-ai-plan-action"
+                      onClick={() => handleOpenResource(step.action)}
+                    >
+                      {step.action?.kind === "video" ? (
+                        <PlayCircle size={13} aria-hidden="true" />
+                      ) : step.action?.kind === "pdf" ? (
+                        <FileText size={13} aria-hidden="true" />
+                      ) : (
+                        <ArrowRight size={13} aria-hidden="true" />
+                      )}
+                      <span>{step.actionLabel}</span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              {prepPlan.recentAdditions.length > 0 && (
+                <>
+                  <div className="ak-ai-plan-section-title" style={{ marginTop: 4 }}>
+                    <Sparkles size={14} aria-hidden="true" /> Ajouts récents sur la plateforme
+                  </div>
+                  <div className="ak-ai-resources">
+                    {prepPlan.recentAdditions.map((res) => (
+                      <button
+                        key={res.id}
+                        type="button"
+                        className={`ak-ai-res-card ${res.kind === "video" ? "is-video" : "is-pdf"}`}
+                        onClick={() => handleOpenResource(res)}
+                      >
+                        <div style={{ textAlign: "left", minWidth: 0, flex: 1 }}>
+                          <span className={`ak-ai-res-badge ${res.kind === "video" ? "is-video" : "is-pdf"}`}>
+                            Nouveau · {res.badge}
+                          </span>
+                          <div className="ak-ai-res-title">{res.title}</div>
+                        </div>
+                        {res.kind === "video" ? (
+                          <PlayCircle size={16} style={{ flexShrink: 0, color: "#ef4444" }} />
+                        ) : (
+                          <FileText size={15} style={{ flexShrink: 0, color: "var(--primary)" }} />
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              <button
+                type="button"
+                className="ak-ai-plan-gen-btn"
+                onClick={() =>
+                  handleSend(
+                    "Construis-moi un plan de préparation ultime et ultra-concret pour cette semaine basé sur mon avancement réel, mes chapitres fragiles, mes rappels prioritaires et mes vidéos en cours. Indique exactement les ressources (vidéos/PDF) à ouvrir en premier."
+                  )
+                }
+              >
+                <Sparkles size={15} aria-hidden="true" />
+                <span>Générer mon plan IA de la semaine</span>
+              </button>
+            </div>
           )}
 
           {/* Cas 4 : Onglet HISTORIQUE */}
@@ -1084,5 +1297,27 @@ export default function AiTutorWidget({ open, onClose, onUnreadChange }) {
         )}
       </aside>
     </div>
+
+    {activeVideoModal && (
+      <SecureVideoModal
+        videoUrl={activeVideoModal.url}
+        title={activeVideoModal.title}
+        chapterKey={activeVideoModal.chapterKey}
+        branchId={activeVideoModal.branchId}
+        initialTimeSeconds={activeVideoModal.startSeconds}
+        onClose={() => setActiveVideoModal(null)}
+      />
+    )}
+
+    {activePdfModal && (
+      <PdfPreviewModal
+        url={activePdfModal.url}
+        title={activePdfModal.title}
+        docType={activePdfModal.docType}
+        initialPage={activePdfModal.initialPage}
+        onClose={() => setActivePdfModal(null)}
+      />
+    )}
+    </>
   );
 }

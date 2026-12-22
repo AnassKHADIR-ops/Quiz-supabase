@@ -40,6 +40,7 @@ export function PdfPreviewModal({
   doc,
   docs,
   initialIndex = 0,
+  initialPage = null,
   allowDownload,
   strictViewOnly = false,
   docType,
@@ -77,9 +78,14 @@ export function PdfPreviewModal({
 
   const rawUrl = currentEntry?.url || url || doc?.document_url || doc?.url || "";
   const hasUrl = Boolean(rawUrl);
-  const embedUrl = getEmbedUrl(rawUrl, "pdf") || rawUrl;
+  const safePage = Number.isInteger(Number(initialPage)) && Number(initialPage) > 0 ? Number(initialPage) : null;
+  const baseEmbedUrl = getEmbedUrl(rawUrl, "pdf") || rawUrl;
+  const isDriveEmbed = baseEmbedUrl.includes("drive.google.com");
+  const embedUrl =
+    safePage && !isDriveEmbed && !baseEmbedUrl.includes("#page=")
+      ? `${baseEmbedUrl}#page=${safePage}`
+      : baseEmbedUrl;
   const downloadUrl = getDriveDownloadUrl(rawUrl) || rawUrl;
-  const isDriveEmbed = embedUrl.includes("drive.google.com");
 
   const resolvedType = String(
     currentEntry?.type || docType || doc?.type || ""
@@ -306,7 +312,7 @@ export function PdfPreviewModal({
       onContextMenu={isProtected ? (e) => e.preventDefault() : undefined}
     >
       <div className="ak-pdf-head">
-        <span className="ak-pdf-badge">PDF</span>
+        <span className="ak-pdf-badge">PDF{safePage ? ` · p.${safePage}` : ""}</span>
         <h1 className="ak-pdf-title" id={titleId} title={displayTitle}>
           {displayTitle}
         </h1>

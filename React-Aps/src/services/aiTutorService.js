@@ -20,7 +20,15 @@ export async function fetchAiStatus() {
   return data;
 }
 
-export async function sendAiChatMessage({ message, history, image, currentPath, branchHint }) {
+export async function sendAiChatMessage({
+  message,
+  history,
+  image,
+  currentPath,
+  branchHint,
+  liveResources = [],
+  studentContext = null,
+}) {
   const token = await getAccessToken();
   if (!token) throw new Error("Connecte-toi pour poser une question au Tuteur IA.");
 
@@ -30,7 +38,15 @@ export async function sendAiChatMessage({ message, history, image, currentPath, 
       "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({ message, history, image, currentPath, branchHint }),
+    body: JSON.stringify({
+      message,
+      history,
+      image,
+      currentPath,
+      branchHint,
+      liveResources,
+      studentContext,
+    }),
   });
 
   const data = await res.json().catch(() => ({}));

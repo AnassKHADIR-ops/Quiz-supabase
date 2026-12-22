@@ -3,27 +3,27 @@ import { useLocation } from "react-router-dom";
 import { X } from "lucide-react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { fetchStudentInboxItems } from "../../services/aiTutorService.js";
+import {
+  dismissCoachNudge,
+  getProactiveCoachNudge,
+} from "../../services/aiCoachService.js";
+import { subscribeVideoProgress } from "../../services/videoProgressService.js";
+import SecureVideoModal from "../SecureVideoModal.jsx";
 import MathAssistantEmblem from "./MathAssistantEmblem.jsx";
 import "./aiTutor.css";
 
 const AiTutorWidget = lazy(() => import("./AiTutorWidget.jsx"));
-
-const CALLOUT_DISMISSED_KEY = "ak_ai_callout_dismissed_v1";
 
 export default function AiTutorLauncher() {
   const location = useLocation();
   const { user, isApproved } = useAuth();
 
   const [open, setOpen] = useState(false);
+  const [initialTab, setInitialTab] = useState("chat");
   const [hasOpened, setHasOpened] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [calloutDismissed, setCalloutDismissed] = useState(() => {
-    try {
-      return sessionStorage.getItem(CALLOUT_DISMISSED_KEY) === "1";
-    } catch {
-      return false;
-    }
-  });
+  const [nudge, setNudge] = useState(null);
+  const [quickVideo, setQuickVideo] = useState(null);
 
   // Vérifier les réponses non lues du professeur pour l'étudiant validé
   useEffect(() => {
@@ -49,46 +49,77 @@ export default function AiTutorLauncher() {
     };
   }, [user?.id, isApproved]);
 
+  // Recalculate intelligent proactive coach nudge on route change or video progress update
+  useEffect(() => {
+    const refresh = () => {
+      setNudge(getProactiveCoachNudge(user?.id));
+    };
+    refresh();
+    const unsub = subscribeVideoProgress((uid) => {
+      if (uid === user?.id) refresh();
+    });
+    const timer = setInterval(refresh, 5 * 60_000); // check every 5 min
+    return () => {
+      unsub();
+      clearInterval(timer);
+    };
+  }, [user?.id, location.pathname]);
+
   // Ne pas gêner les écrans de connexion / inscription
   const hiddenRoutes = ["/login", "/signup"];
   if (hiddenRoutes.includes(location.pathname)) {
     return null;
   }
 
-  const handleOpen = () => {
+  const handleOpen = (targetTab = "chat") => {
+    setInitialTab(targetTab);
     setHasOpened(true);
     setOpen(true);
   };
 
-  const handleDismissCallout = () => {
-    setCalloutDismissed(true);
-    try {
-      sessionStorage.setItem(CALLOUT_DISMISSED_KEY, "1");
-    } catch {
-      // Ignore
+  const handleNudgeClick = () => {
+    if (!nudge) {
+      handleOpen("chat");
+      return;
     }
+    if (nudge.ctaType === "video" && nudge.action?.videoUrl) {
+      setQuickVideo(nudge.action);
+      dismissCoachNudge(user?.id, nudge.id);
+      setNudge(null);
+      return;
+    }
+    if (nudge.ctaType === "plan") {
+      handleOpen("plan");
+      dismissCoachNudge(user?.id, nudge.id);
+      setNudge(null);
+      return;
+    }
+    handleOpen("chat");
+  };
+
+  const handleDismissNudge = () => {
+    if (nudge?.id) dismissCoachNudge(user?.id, nudge.id);
+    setNudge(null);
   };
 
   return (
     <>
       {!open && (
         <div className="ak-ai-dock">
-          {!calloutDismissed && (
+          {nudge && (
             <div className="ak-ai-callout">
-              <button type="button" className="ak-ai-callout-btn" onClick={handleOpen}>
+              <button type="button" className="ak-ai-callout-btn" onClick={handleNudgeClick}>
                 <span className="ak-ai-callout-eyebrow">
-                  <MathAssistantEmblem size={16} tone="adaptive" /> Mentor Maths CPGE
+                  <MathAssistantEmblem size={15} tone="adaptive" /> {nudge.eyebrow}
                 </span>
-                <div className="ak-ai-callout-title">Un blocage en Maths CPGE ?</div>
-                <div className="ak-ai-callout-sub">
-                  Pose ta question, envoie une photo d&apos;exercice ou contacte le Prof.
-                </div>
+                <div className="ak-ai-callout-title">{nudge.title}</div>
+                <div className="ak-ai-callout-sub">{nudge.sub}</div>
               </button>
               <button
                 type="button"
                 className="ak-ai-callout-close"
-                aria-label="Fermer l'info-bulle"
-                onClick={handleDismissCallout}
+                aria-label="Fermer la notification"
+                onClick={handleDismissNudge}
               >
                 <X size={14} />
               </button>
@@ -99,8 +130,8 @@ export default function AiTutorLauncher() {
             type="button"
             className="ak-ai-orb"
             aria-label="Ouvrir le Mentor Maths CPGE"
-            title="Mentor Maths · CPGE & ISCAE"
-            onClick={handleOpen}
+            title="Mentor Maths · Coach IA"
+            onClick={() => handleOpen("chat")}
           >
             <MathAssistantEmblem size={32} />
             {unreadCount > 0 ? (
@@ -116,10 +147,22 @@ export default function AiTutorLauncher() {
         <Suspense fallback={null}>
           <AiTutorWidget
             open={open}
+            initialTab={initialTab}
             onClose={() => setOpen(false)}
             onUnreadChange={setUnreadCount}
           />
         </Suspense>
+      )}
+
+      {quickVideo && (
+        <SecureVideoModal
+          videoUrl={quickVideo.videoUrl}
+          title={quickVideo.title}
+          chapterKey={quickVideo.chapterKey}
+          branchId={quickVideo.branchId}
+          initialTimeSeconds={quickVideo.startSeconds}
+          onClose={() => setQuickVideo(null)}
+        />
       )}
     </>
   );
