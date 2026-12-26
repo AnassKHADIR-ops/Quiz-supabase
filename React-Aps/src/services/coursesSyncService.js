@@ -170,7 +170,9 @@ export function normalizeChArray(chList, branchId) {
       ];
       const cleanTds = rawTds.filter((x) => x && typeof x === "object");
       const concoursVideos = Array.isArray(ch.concours)
-        ? ch.concours.filter((x) => x && typeof x === "object").map((c) => ({ t: c.t, sous: c.sous, y: c.v, v: c.u }))
+        ? ch.concours
+            .filter((x) => x && typeof x === "object")
+            .map((c) => ({ t: c.t, sous: c.sous, y: c.v, v: c.u, ...(c.cover ? { cover: c.cover } : {}) }))
         : [];
       const cleanVideos = [
         ...(Array.isArray(ch.videos)

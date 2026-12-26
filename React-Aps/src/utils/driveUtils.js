@@ -59,7 +59,12 @@ export function extractYouTubeId(urlOrId) {
       urlOrId.videoUrl ||
       urlOrId.video_url ||
       urlOrId.replayUrl ||
+      urlOrId.replay_url ||
+      urlOrId.youtube ||
+      urlOrId.y ||
+      urlOrId.v ||
       urlOrId.url ||
+      urlOrId.u ||
       ""
     ).trim();
   } else {
@@ -80,26 +85,75 @@ export function extractYouTubeId(urlOrId) {
   return match ? match[1] : "";
 }
 
+// Ordered thumbnail candidates for a session card:
+// 1. Custom cover/thumbnail (Google Drive URLs converted to direct lh3/thumbnail links, matching anasskhadir.com)
+// 2. YouTube hqdefault thumbnail (automatic fallback)
+// 3. Google Drive video file thumbnail (for non-YouTube Drive videos)
+export function getSessionThumbnailCandidates(seance, primaryVideo = "") {
+  const candidates = [];
+  const push = (u) => {
+    if (u && typeof u === "string") {
+      const clean = u.trim();
+      if (clean && !candidates.includes(clean)) candidates.push(clean);
+    }
+  };
+
+  if (seance && typeof seance === "object") {
+    const customThumb =
+      seance.cover ||
+      seance.thumbnail ||
+      seance.thumbnailUrl ||
+      seance.thumbnail_url ||
+      seance.thumb;
+    if (customThumb && typeof customThumb === "string" && customThumb.trim() !== "") {
+      const trimmed = customThumb.trim();
+      const driveId = extractDriveFileId(trimmed);
+      if (driveId && (trimmed.includes("drive.google.com") || /^[a-zA-Z0-9_-]{20,}$/.test(trimmed))) {
+        push(`https://lh3.googleusercontent.com/d/${driveId}=w800`);
+        push(`https://drive.google.com/thumbnail?id=${driveId}&sz=w800`);
+        push(`https://lh3.googleusercontent.com/d/${driveId}=w600`);
+        push(`https://drive.google.com/thumbnail?id=${driveId}&sz=w600`);
+      } else {
+        push(trimmed);
+      }
+    }
+  }
+
+  const ytId =
+    extractYouTubeId(primaryVideo) ||
+    (seance && typeof seance === "object" ? extractYouTubeId(seance) : "");
+  if (ytId) {
+    push(`https://img.youtube.com/vi/${ytId}/hqdefault.jpg`);
+  }
+
+  const rawVideoUrl =
+    (typeof primaryVideo === "string" && primaryVideo.trim()) ||
+    (seance && typeof seance === "object"
+      ? seance.url || seance.video || seance.videoUrl || seance.video_url || seance.v || seance.y || ""
+      : "");
+  if (!ytId && rawVideoUrl) {
+    const vidDriveId = extractDriveFileId(rawVideoUrl);
+    if (vidDriveId) {
+      push(`https://lh3.googleusercontent.com/d/${vidDriveId}=w600`);
+      push(`https://drive.google.com/thumbnail?id=${vidDriveId}&sz=w600`);
+    }
+  }
+
+  return candidates;
+}
+
 // Generate YouTube or Drive video thumbnail
 export function getYoutubeThumbnail(urlOrObject) {
   if (!urlOrObject) return null;
   if (typeof urlOrObject === "object") {
-    const customThumb =
-      urlOrObject.thumbnail ||
-      urlOrObject.thumbnailUrl ||
-      urlOrObject.thumbnail_url ||
-      urlOrObject.cover ||
-      urlOrObject.thumb;
-    if (customThumb && typeof customThumb === "string" && customThumb.trim() !== "") {
-      return customThumb.trim();
-    }
+    const candidates = getSessionThumbnailCandidates(urlOrObject);
+    return candidates.length > 0 ? candidates[0] : null;
   }
 
   const ytId = extractYouTubeId(urlOrObject);
   if (ytId) return `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`;
 
-  const rawUrl = typeof urlOrObject === "object" ? urlOrObject.url || urlOrObject.video || "" : urlOrObject;
-  const driveId = extractDriveFileId(rawUrl);
+  const driveId = extractDriveFileId(urlOrObject);
   if (driveId) return `https://lh3.googleusercontent.com/d/${driveId}=w600`;
 
   return null;

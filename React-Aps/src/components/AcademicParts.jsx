@@ -20,7 +20,7 @@ import {
 import {
   extractDriveFileId,
   getDriveImageUrls,
-  getYoutubeThumbnail,
+  getSessionThumbnailCandidates,
 } from "../utils/driveUtils.js";
 import VideoProgressBar, { VideoProgressDot } from "./VideoProgressBar.jsx";
 import {
@@ -161,16 +161,32 @@ export function SessionVideoCard({
 }) {
   const uid = useId();
   const [openDrawer, setOpenDrawer] = useState(null); // null | "pdf" | "vid"
+  const [thumbIdx, setThumbIdx] = useState(0);
 
-  if (!seance || typeof seance !== "object") return null;
-
-  const titre = seance.t || seance.titre || seance.title || seance.name || `Séance ${index + 1}`;
-  const sous = seance.sous || seance.description || seance.desc || "Théorie & démonstrations · Replay";
-
-  const videos = getSessionVideos(seance);
-  const supports = getSessionSupports(seance);
+  const safeSeance = seance && typeof seance === "object" ? seance : null;
+  const videos = safeSeance ? getSessionVideos(safeSeance) : [];
   const primaryVideo = videos.length > 0 ? videos[0].url : "";
-  const thumbUrl = getYoutubeThumbnail(primaryVideo || seance) || FALLBACK_THUMB;
+
+  const thumbCandidates = useMemo(() => {
+    const list = safeSeance ? getSessionThumbnailCandidates(safeSeance, primaryVideo) : [];
+    list.push(FALLBACK_THUMB);
+    return list;
+  }, [safeSeance, primaryVideo]);
+  const thumbKey = thumbCandidates.join("|");
+  useEffect(() => {
+    setThumbIdx(0);
+  }, [thumbKey]);
+
+  if (!safeSeance) return null;
+
+  const titre = safeSeance.t || safeSeance.titre || safeSeance.title || safeSeance.name || `Séance ${index + 1}`;
+  const sous = safeSeance.sous || safeSeance.description || safeSeance.desc || "Théorie & démonstrations · Replay";
+
+  const supports = getSessionSupports(safeSeance);
+  const thumbUrl = thumbCandidates[Math.min(thumbIdx, thumbCandidates.length - 1)] || FALLBACK_THUMB;
+  const handleThumbError = () => {
+    setThumbIdx((prev) => (prev + 1 < thumbCandidates.length ? prev + 1 : prev));
+  };
 
   const hasMultiPdf = supports.length > 1;
   const hasMultiVid = videos.length > 1;
@@ -224,8 +240,10 @@ export function SessionVideoCard({
             className="ak-session-thumb-img"
             src={thumbUrl}
             alt={`Miniature : ${titre}`}
+            referrerPolicy="no-referrer"
             loading="lazy"
             decoding="async"
+            onError={handleThumbError}
           />
           <div className="ak-session-ov">
             <div className="ak-session-ov-top">
